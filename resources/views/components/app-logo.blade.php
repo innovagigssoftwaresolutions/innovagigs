@@ -1,0 +1,1 @@
+<img src="{{ asset('assets/logos/logo-dark.png') }}" alt="favicon" srcset=""  style="width: 100%"/>
