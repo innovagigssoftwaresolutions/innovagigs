@@ -11,11 +11,20 @@ class CourseDetails extends Component
     public string $slug;
     public Course $course;
 
+    public array $completedLessonIds = [];
+    public array $moduleStats = [];
+    public int $totalLessons = 0;
+    public int $completedLessons = 0;
+    public int $progressPercent = 0;
+    public ?string $resumeLessonSlug = null;
+    public ?string $resumeLessonTitle = null;
+
     public function mount(string $slug)
     {
         $this->slug = $slug;
 
         $this->course = Course::with([
+            'creator:id,name,avatar,bio',
             'modules' => function ($q) {
                 $q->where('published', true)
                     ->orderBy('order');
@@ -23,11 +32,52 @@ class CourseDetails extends Component
             'modules.lessons' => function ($q) {
                 $q->where('published', true)
                     ->orderBy('order');
-            }
+            },
+            'modules.lessons.quiz:id,lesson_id,title,passing_score',
         ])
             ->where('slug', $slug)
             ->where('published', true)
             ->firstOrFail();
+
+        $lessonIds = $this->course->modules->pluck('lessons')->flatten()->pluck('id');
+
+        $this->completedLessonIds = $lessonIds->isNotEmpty()
+            ? LessonProgress::where('user_id', auth()->id())
+                ->whereIn('lesson_id', $lessonIds)
+                ->where('completed', true)
+                ->pluck('lesson_id')
+                ->toArray()
+            : [];
+
+        foreach ($this->course->modules as $module) {
+            $total = $module->lessons->count();
+            $done = $module->lessons->whereIn('id', $this->completedLessonIds)->count();
+
+            $this->moduleStats[$module->id] = [
+                'total' => $total,
+                'done' => $done,
+                'percent' => $total > 0 ? (int) round($done / $total * 100) : 0,
+            ];
+
+            $this->totalLessons += $total;
+            $this->completedLessons += $done;
+
+            if (! $this->resumeLessonSlug) {
+                $next = $module->lessons->first(fn ($l) => ! in_array($l->id, $this->completedLessonIds));
+                if ($next) {
+                    $this->resumeLessonSlug = $next->slug;
+                    $this->resumeLessonTitle = $next->title;
+                }
+            }
+        }
+
+        $first = $this->course->modules->first()?->lessons->first();
+        $this->resumeLessonSlug ??= $first?->slug;
+        $this->resumeLessonTitle ??= $first?->title;
+
+        $this->progressPercent = $this->totalLessons > 0
+            ? (int) round($this->completedLessons / $this->totalLessons * 100)
+            : 0;
     }
 
     public function render()

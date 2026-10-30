@@ -29,6 +29,7 @@
     ];
 
     const quoteBox = document.getElementById("quoteBox");
+    if (!quoteBox) return;
     let index = 0;
 
     function changeQuote() {

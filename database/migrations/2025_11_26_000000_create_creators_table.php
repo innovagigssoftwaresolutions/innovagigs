@@ -11,9 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Idempotent: live DBs created creators via an older migration name.
+        if (Schema::hasTable('creators')) {
+            return;
+        }
         Schema::create('creators', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->onDelete('cascade');            
+            $table->foreignId('user_id')->nullable()->constrained()->onDelete('cascade');
+            $table->string('name')->nullable();
+            $table->string('email')->nullable()->index();
             $table->string('phone')->nullable();
             $table->string('bio')->nullable();
             $table->decimal('balance', 10, 2)->default(0.00);

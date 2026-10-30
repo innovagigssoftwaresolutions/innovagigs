@@ -13,6 +13,12 @@ class LessonProgress extends Model
         'user_id', 'lesson_id', 'completed', 'time_spent_seconds', 'completed_at', 'last_opened_at'
     ];
 
+    protected $casts = [
+        'completed' => 'boolean',
+        'completed_at' => 'datetime',
+        'last_opened_at' => 'datetime',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class);

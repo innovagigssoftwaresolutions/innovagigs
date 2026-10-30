@@ -13,6 +13,14 @@ class Enrollment extends Model
         'user_id', 'course_id', 'purchased_at', 'expires_at', 'price_paid', 'active', 'unenrolled_at', 'progress_percent'
     ];
 
+    protected $casts = [
+        'purchased_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'unenrolled_at' => 'datetime',
+        'active' => 'boolean',
+        'progress_percent' => 'integer',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -32,6 +32,11 @@ class Lesson extends Model
         return $this->belongsTo(Module::class);
     }
 
+    public function cells()
+    {
+        return $this->hasMany(LessonCell::class)->orderBy('sort_order');
+    }
+
     // public function quizzes()
     // {
     //     return $this->hasMany(Quiz::class);

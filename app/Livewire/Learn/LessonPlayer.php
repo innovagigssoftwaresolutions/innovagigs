@@ -3,7 +3,6 @@
 namespace App\Livewire\Learn;
 
 use App\Models\Quiz;
-use App\Models\User;
 use App\Models\Answer;
 use App\Models\Course;
 use App\Models\Lesson;
@@ -34,12 +33,32 @@ class LessonPlayer extends Component
     public $modules;
     public array $completedLessonIds = [];
 
+    public int $courseProgressPercent = 0;
+    public int $completedCount = 0;
+    public int $totalLessons = 0;
+
     // 🔹 Quiz-related
     public ?Quiz $quiz = null;
     public array $responses = [];
     public bool $quizSubmitted = false;
     public bool $quizPassed = false;
     public int $quizScore = 0;
+
+    /**
+     * Per-request guard: public $course/$lesson hydrate from the client
+     * payload, so entitlement is re-verified on every Livewire update
+     * (quiz submit, mark complete), not just in mount().
+     */
+    public function hydrate(): void
+    {
+        \Illuminate\Support\Facades\Gate::authorize('learn-course', $this->course);
+
+        abort_unless(
+            $this->lesson->module
+                && (int) $this->lesson->module->course_id === (int) $this->course->id,
+            404
+        );
+    }
 
     public function mount(Course $course, Lesson $lesson)
     {
@@ -49,6 +68,8 @@ class LessonPlayer extends Component
         if (is_string($this->lesson->content)) {
             $this->lesson->content = json_decode($this->lesson->content, true);
         }
+
+        $this->lesson->loadMissing('cells');
 
         $this->authorizeAccess();
         $this->loadStructure();
@@ -60,19 +81,23 @@ class LessonPlayer extends Component
 
     protected function authorizeAccess()
     {
+        // Policy gate first (entitlement: active enrollment, owner, admin),
+        // then the structural check that the lesson belongs to this course.
+        \Illuminate\Support\Facades\Gate::authorize('learn-course', $this->course);
+
         abort_unless(
-            User::find(Auth::id())
-                ->enrollments()
-                ->where('course_id', $this->course->id)
-                ->exists(),
-            403
+            $this->lesson->module
+                && (int) $this->lesson->module->course_id === (int) $this->course->id,
+            404
         );
     }
 
     protected function loadStructure()
     {
+        // Column-limited: sidebar only needs identifiers/titles/order.
         $this->modules = $this->course->modules()
-            ->with(['lessons' => fn($q) => $q->orderBy('order')])
+            ->with(['lessons' => fn($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->orderBy('order')])
+            ->select('id', 'course_id', 'title', 'slug', 'order', 'published')
             ->orderBy('order')
             ->get();
 
@@ -84,18 +109,19 @@ class LessonPlayer extends Component
             ->where('completed', true)
             ->pluck('lesson_id')
             ->toArray();
+
+        $this->totalLessons = $this->modules->pluck('lessons')->flatten()->count();
+        $this->completedCount = count($this->completedLessonIds);
+        $this->courseProgressPercent = $this->totalLessons > 0
+            ? (int) round($this->completedCount / $this->totalLessons * 100)
+            : 0;
     }
 
     protected function resolvePrevNext()
     {
-        $lessons = Lesson::whereHas(
-            'module',
-            fn($q) => $q->where('course_id', $this->course->id)
-        )
-            ->orderBy('module_id')
-            ->orderBy('order')
-            ->get()
-            ->values();
+        // Reuse the already-loaded sidebar structure instead of a second
+        // full Lesson::whereHas query (was loading every lesson row again).
+        $lessons = $this->modules->pluck('lessons')->flatten()->values();
 
         $index = $lessons->search(fn($l) => $l->id === $this->lesson->id);
 
@@ -124,17 +150,22 @@ class LessonPlayer extends Component
 
         if (!$this->quiz) return;
 
-        $attempts = UserQuizAttempt::where('user_id', Auth::id())
+        $attemptsCount = UserQuizAttempt::where('user_id', Auth::id())
+            ->where('quiz_id', $this->quiz->id)
+            ->count();
+
+        $lastAttempt = UserQuizAttempt::where('user_id', Auth::id())
             ->where('quiz_id', $this->quiz->id)
             ->orderByDesc('attempt_number')
-            ->get();
+            ->first();
 
-        $lastAttempt = $attempts->first();
-
-        $this->attemptNumber = $attempts->count() + 1;
+        $this->attemptNumber = $attemptsCount + 1;
 
         // ✅ After 3 failed attempts → reveal answers
-        $failedAttempts = $attempts->where('passed', false)->count();
+        $failedAttempts = UserQuizAttempt::where('user_id', Auth::id())
+            ->where('quiz_id', $this->quiz->id)
+            ->where('passed', false)
+            ->count();
         $this->showCorrectAnswers = $failedAttempts >= 3;
 
         if ($lastAttempt && $lastAttempt->passed) {
@@ -147,6 +178,7 @@ class LessonPlayer extends Component
 
     public function submitQuiz()
     {
+        \Illuminate\Support\Facades\Gate::authorize('learn-course', $this->course);
         abort_unless($this->quiz, 403);
 
         $totalPoints = 0;
@@ -195,6 +227,10 @@ class LessonPlayer extends Component
 
     public function markCompleted()
     {
+        // Entitlement + per-user progress: user_id is always Auth::id()
+        // server-side — a caller can never complete another user's lessons.
+        \Illuminate\Support\Facades\Gate::authorize('learn-course', $this->course);
+
         $userId   = Auth::id();
         $courseId = $this->course->id;
         $lessonId = $this->lesson->id;
@@ -239,7 +275,7 @@ class LessonPlayer extends Component
             ->where('course_id', $courseId)
             ->where('type', 'lesson')
             ->where('status', 'completed')
-            ->distinct('lesson_id')
+            ->distinct()
             ->count('lesson_id');
 
         $progressPercent = $totalLessons > 0
@@ -252,6 +288,13 @@ class LessonPlayer extends Component
             ->update([
                 'progress_percent' => $progressPercent,
             ]);
+
+        // Keep the sidebar/rail progress in sync without a reload.
+        if (! in_array($lessonId, $this->completedLessonIds)) {
+            $this->completedLessonIds[] = $lessonId;
+        }
+        $this->completedCount = count($this->completedLessonIds);
+        $this->courseProgressPercent = $progressPercent;
 
         // Redirect to next lesson
         // return redirect()->route(

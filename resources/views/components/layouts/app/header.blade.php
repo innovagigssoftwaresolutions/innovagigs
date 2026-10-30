@@ -1,16 +1,18 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
     @include('partials.head')
 </head>
 
-<body class="min-h-screen bg-white dark:bg-zinc-800 antialiased">
-    <flux:header container class="bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-700">
+<body class="min-h-screen bg-white antialiased">
+    <x-preloader.fullscreen />
+    <x-preloader.topbar />
+    <flux:header container class="bg-zinc-50 border-b border-zinc-200">
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
         <flux:brand href="{{ route('home') }}" logo="{{ asset('assets/logos/favicon.png') }}"
-            name="{{ ENV('APP_NAME') }}" />
+            name="{{ config('app.name') }}" />
 
         <flux:navbar class="-mb-px max-lg:hidden">
             <flux:navbar.item icon="home" href="{{ route('dashboard') }}" :current="request()->routeIs('dashboard')">
@@ -19,14 +21,16 @@
             {{-- "HELP ?" // it contains all our socail links and FAQ --}}
             <flux:navbar.item icon="calendar" href="{{ route('my-courses') }}"
                 :current="request()->routeIs('my-courses')">My Courses</flux:navbar.item>
-            <flux:navbar.item icon="document-text" href="{{ route('get-certificates') }}" :current="request()->routeIs('get-certificates')">Get Certificates</flux:navbar.item>
+            <flux:navbar.item icon="magnifying-glass" href="{{ route('courses') }}"
+                :current="request()->routeIs('courses')">Explore</flux:navbar.item>
+            <flux:navbar.item icon="document-text" href="{{ route('get-certificates') }}" :current="request()->routeIs('get-certificates')">Certificates</flux:navbar.item>
 
             <flux:separator vertical variant="subtle" class="my-2" />
 
             <flux:dropdown class="max-lg:hidden">
                 <flux:navbar.item icon:trailing="chevron-down">Get A New Course</flux:navbar.item>
                 @php
-                $courses = \App\Models\Course::limit(5)->get();
+                $courses = \Illuminate\Support\Facades\Cache::remember('nav:courses', 3600, fn () => \App\Models\Course::visible()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'slug']));
                 @endphp
                 <flux:navmenu>
                     @foreach ($courses as $course)
@@ -38,7 +42,7 @@
                     </flux:navmenu.item>
                 </flux:navmenu>
             </flux:dropdown>
-            <flux:navbar.item href="#">Help ?</flux:navbar.item>
+            <flux:navbar.item href="mailto:{{ config('mail.from.address') }}">Help ?</flux:navbar.item>
         </flux:navbar>
 
         <flux:spacer />
@@ -75,10 +79,10 @@
     </flux:header>
 
     <flux:sidebar sticky collapsible="mobile"
-        class="lg:hidden bg-zinc-50 dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700">
+        class="lg:hidden bg-zinc-50 border-r border-zinc-200">
         <flux:sidebar.header>
             <flux:sidebar.brand href="{{ route('home') }}" logo="{{ asset('assets/logos/favicon.png') }}"
-                logo:dark="{{ asset('assets/logos/favicon.png') }}" name="{{ env('APP_NAME') }}" />
+                logo:dark="{{ asset('assets/logos/favicon.png') }}" name="{{ config('app.name') }}" />
 
             <flux:sidebar.collapse
                 class="in-data-flux-sidebar-on-desktop:not-in-data-flux-sidebar-collapsed-desktop:-mr-2" />
@@ -89,11 +93,13 @@
                 Home</flux:sidebar.item>
             <flux:sidebar.item icon="calendar" href="{{ route('my-courses') }}"
                 :current="request()->routeIs('my-courses')">My Courses</flux:sidebar.item>
-            <flux:sidebar.item icon="document-text" href="{{ route('get-certificates') }}" :current="request()->routeIs('get-certificates')">Get Certificates</flux:sidebar.item>
+            <flux:sidebar.item icon="magnifying-glass" href="{{ route('courses') }}"
+                :current="request()->routeIs('courses')">Explore</flux:sidebar.item>
+            <flux:sidebar.item icon="document-text" href="{{ route('get-certificates') }}" :current="request()->routeIs('get-certificates')">Certificates</flux:sidebar.item>
 
-            <flux:sidebar.group expandable heading="Favorites" class="grid">
+            <flux:sidebar.group expandable heading="Get A New Course" class="grid">
                 @php
-                $courses = \App\Models\Course::limit(3)->get();
+                $courses = \Illuminate\Support\Facades\Cache::remember('nav:courses', 3600, fn () => \App\Models\Course::visible()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'slug']));
                 @endphp
                 @foreach ($courses as $course)
                 <flux:sidebar.item href="{{ route('my-course', $course->slug) }}">{{ $course->name }}
@@ -111,7 +117,7 @@
             <flux:sidebar.item icon="cog-6-tooth" :href="route('profile.edit')" wire:navigate
                 :current="request()->routeIs('profile.edit')">Settings
             </flux:sidebar.item>
-            <flux:sidebar.item icon="information-circle" href="mailto:1lM4b@example.com">Help ?</flux:sidebar.item>
+            <flux:sidebar.item icon="information-circle" href="mailto:{{ config('mail.from.address') }}">Help ?</flux:sidebar.item>
         </flux:sidebar.nav>
     </flux:sidebar>
 

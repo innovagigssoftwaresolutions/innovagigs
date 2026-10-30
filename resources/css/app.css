@@ -6,10 +6,28 @@
 @source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
 @source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Light-only product: the `dark:` variant is bound to a selector that never
+   matches, so no dark-mode styles can ever activate (including third-party
+   Flux component internals and OS prefers-color-scheme). */
+@custom-variant dark (&:where(.ig-never-dark, .ig-never-dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Innovagigs learning identity */
+    --color-abyss-950: #060f24;
+    --color-abyss-900: #0b1f3f;
+    --color-abyss-800: #123058;
+    --color-learn-700: #1d4ed8;
+    --color-learn-600: #2563eb;
+    --color-learn-500: #3b82f6;
+    --color-learn-100: #dbeafe;
+    --color-learn-50: #eff6ff;
+    --color-mist-100: #e8effc;
+    --color-mist-50: #f2f6fd;
+    --color-ink-900: #0f2440;
+    --color-ink-600: #3d5578;
+    --color-ink-400: #6b83a6;
 
     --color-zinc-50: #fafafa;
     --color-zinc-100: #f5f5f5;
@@ -26,14 +44,6 @@
     --color-accent: var(--color-neutral-800);
     --color-accent-content: var(--color-neutral-800);
     --color-accent-foreground: var(--color-white);
-}
-
-@layer theme {
-    .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
-    }
 }
 
 @layer base {
@@ -64,3 +74,846 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+/* ---------- InnoGigs preloader system ---------- */
+
+:root {
+    --ig-brand: #2563eb;
+}
+
+/* Slim top progress bar (page transitions only — never for buttons). */
+.ig-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    background: transparent;
+    transition: opacity 0.25s ease;
+}
+
+.ig-topbar-fill {
+    height: 100%;
+    width: 30%;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(90deg, var(--ig-brand), #60a5fa);
+}
+
+.ig-topbar.is-loading {
+    opacity: 1;
+}
+
+.ig-topbar.is-loading .ig-topbar-fill {
+    animation: ig-topbar-slide 1.1s ease-in-out infinite;
+}
+
+.ig-topbar.is-done {
+    opacity: 1;
+}
+
+.ig-topbar.is-done .ig-topbar-fill {
+    width: 100%;
+    transition: width 0.2s ease;
+}
+
+@keyframes ig-topbar-slide {
+    0% { margin-left: -30%; }
+    100% { margin-left: 100%; }
+}
+
+/* Shimmer sweep — overlay for media loaders. */
+.ig-shimmer {
+    position: relative;
+    overflow: hidden;
+    background: rgba(128, 128, 128, 0.12);
+}
+
+.ig-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+    animation: ig-shimmer-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes ig-shimmer-sweep {
+    100% { transform: translateX(100%); }
+}
+
+/* Skeleton placeholders for content loading. */
+.ig-skeleton-line,
+.ig-skeleton-title,
+.ig-skeleton-media {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.14);
+}
+
+.ig-skeleton-line::after,
+.ig-skeleton-title::after,
+.ig-skeleton-media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    animation: ig-shimmer-sweep 1.4s ease-in-out infinite;
+}
+
+.ig-skeleton-title {
+    height: 22px;
+    width: 45%;
+}
+
+.ig-skeleton-line {
+    height: 14px;
+}
+
+.ig-skeleton-media {
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+}
+
+/* Inline button spinner (used with wire:loading, never full-screen). */
+.ig-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
+    animation: ig-spin 0.7s linear infinite;
+    vertical-align: -3px;
+}
+
+@keyframes ig-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ig-topbar.is-loading .ig-topbar-fill,
+    .ig-shimmer::after,
+    .ig-skeleton-line::after,
+    .ig-skeleton-title::after,
+    .ig-skeleton-media::after,
+    .ig-spinner {
+        animation: none;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+/* ================= Innovagigs learning design system ================= */
+
+:root {
+    --ig-learn: #2563eb;
+    --ig-learn-dark: #1d4ed8;
+    --ig-ink: #1a2433;
+    --ig-muted: #5d6b7a;
+    --ig-line: rgba(26, 36, 51, 0.11);
+    --ig-surface: #ffffff;
+    --ig-surface-soft: #f7faf8;
+    --ig-page: #f7faf8;
+    --ig-green-bg: #edf6ef;
+    --ig-green-line: #c6e2cd;
+    --ig-green-ink: #166534;
+    --ig-success: #15803d;
+    --ig-warning: #b45309;
+    --ig-danger: #b91c1c;
+    --ig-radius: 18px;
+    --ig-shadow-sm: 0 1px 2px rgba(26, 36, 51, 0.05), 0 4px 14px rgba(26, 36, 51, 0.05);
+    --ig-shadow-md: 0 2px 4px rgba(26, 36, 51, 0.07), 0 12px 32px rgba(26, 36, 51, 0.10);
+}
+
+/* Page backdrop for learner pages: near-white with a whisper of green-gray */
+.ig-page {
+    background:
+        radial-gradient(1000px 340px at 80% -120px, rgba(22, 101, 52, 0.05), transparent 60%),
+        var(--ig-page);
+    min-height: 100%;
+}
+
+/* Typography */
+.ig-eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ig-learn);
+}
+
+.ig-display {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    color: var(--ig-ink);
+    text-wrap: balance;
+}
+
+.ig-h2 {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: var(--ig-ink);
+}
+
+.ig-body {
+    font-size: 16.5px;
+    line-height: 1.8;
+    color: var(--ig-ink);
+}
+
+.ig-meta {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ig-muted);
+}
+
+/* Surfaces */
+.ig-card {
+    background: var(--ig-surface);
+    border: 1px solid var(--ig-line);
+    border-radius: var(--ig-radius);
+    box-shadow: var(--ig-shadow-sm);
+}
+
+.ig-card-hover {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ig-card-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--ig-shadow-md);
+    border-color: rgba(37, 99, 235, 0.45);
+}
+
+/* Buttons */
+.ig-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14.5px;
+    border-radius: 14px;
+    padding: 12px 22px;
+    min-height: 46px;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.ig-btn:active {
+    transform: translateY(1px) scale(0.99);
+}
+
+.ig-btn-primary {
+    background: var(--ig-learn);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+}
+
+.ig-btn-primary:hover {
+    background: var(--ig-learn-dark);
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.45);
+}
+
+.ig-btn-ghost {
+    background: transparent;
+    color: var(--ig-ink);
+    border-color: var(--ig-line);
+}
+
+.ig-btn-ghost:hover {
+    border-color: var(--ig-learn);
+    color: var(--ig-learn);
+}
+
+.ig-btn-block {
+    width: 100%;
+}
+
+/* Progress: green = completion, blue reserved for action/navigation accents */
+.ig-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(120, 135, 150, 0.22);
+    overflow: hidden;
+}
+
+.ig-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #15803d, #22c55e);
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ig-progress.is-blue > span {
+    background: linear-gradient(90deg, var(--ig-learn-dark), #3b82f6);
+}
+
+/* Chips / badges */
+.ig-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--ig-line);
+    color: var(--ig-muted);
+    background: transparent;
+    white-space: nowrap;
+}
+
+.ig-chip.is-blue {
+    color: var(--ig-learn);
+    border-color: rgba(37, 99, 235, 0.4);
+    background: rgba(37, 99, 235, 0.08);
+}
+
+.ig-chip.is-green {
+    color: var(--ig-green-ink);
+    border-color: var(--ig-green-line);
+    background: var(--ig-green-bg);
+}
+
+.ig-chip.is-amber {
+    color: var(--ig-warning);
+    border-color: rgba(217, 119, 6, 0.4);
+    background: rgba(217, 119, 6, 0.08);
+}
+
+/* Composed split hero: white surface + real photography, never a color wash */
+.ig-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--ig-surface);
+    border: 1px solid var(--ig-line);
+    box-shadow: var(--ig-shadow-sm);
+}
+
+.ig-hero-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Neutral abstract fallback (when a course has no image) */
+.ig-thumb-fallback {
+    background:
+        radial-gradient(240px 140px at 85% 15%, rgba(22, 101, 52, 0.10), transparent 60%),
+        radial-gradient(300px 200px at 10% 100%, rgba(26, 36, 51, 0.08), transparent 60%),
+        linear-gradient(135deg, #eef1ee 0%, #e2eae5 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+.ig-thumb-fallback::after {
+    content: '▦';
+    position: absolute;
+    right: 12px;
+    bottom: -16px;
+    font-size: 72px;
+    line-height: 1;
+    color: rgba(26, 36, 51, 0.10);
+}
+
+/* Quiz: calm light-green educational surface */
+.quiz-container {
+    background: #f4f9f5;
+    border-color: #d5e7da !important;
+}
+
+/* Completed modules earn a quiet green edge */
+.ig-module.is-complete {
+    border-color: var(--ig-green-line);
+}
+
+/* Full-screen boot preloader (real page loads only — see component) */
+.ig-boot {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f7faf8;
+    transition: opacity 0.3s ease;
+}
+
+.ig-boot.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.ig-boot-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 24px;
+    max-width: 300px;
+}
+
+.ig-boot-logo {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+}
+
+.ig-boot-name {
+    margin-top: 12px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #1a2433;
+}
+
+.ig-boot-msg {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #5d6b7a;
+}
+
+.ig-boot-track {
+    margin-top: 16px;
+    width: 160px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(120, 135, 150, 0.25);
+    overflow: hidden;
+}
+
+.ig-boot-track > span {
+    display: block;
+    height: 100%;
+    width: 40%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb, #22c55e);
+    animation: ig-boot-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes ig-boot-slide {
+    0% { margin-left: -40%; }
+    100% { margin-left: 100%; }
+}
+
+/* TOC / lesson rows */
+.ig-toc-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+a.ig-toc-item:hover, button.ig-toc-item:hover {
+    background: rgba(37, 99, 235, 0.07);
+    border-color: rgba(37, 99, 235, 0.25);
+}
+
+.ig-toc-item.is-current {
+    background: rgba(37, 99, 235, 0.1);
+    border-color: rgba(37, 99, 235, 0.45);
+}
+
+.ig-state {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    border: 1.5px solid var(--ig-line);
+    color: var(--ig-muted);
+    background: transparent;
+    margin-top: 1px;
+}
+
+.ig-state.is-done {
+    background: var(--ig-success);
+    border-color: var(--ig-success);
+    color: #fff;
+}
+
+.ig-state.is-current {
+    background: var(--ig-learn);
+    border-color: var(--ig-learn);
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
+}
+
+/* Module accordion */
+.ig-module {
+    border: 1px solid var(--ig-line);
+    border-radius: var(--ig-radius);
+    background: var(--ig-surface);
+    box-shadow: var(--ig-shadow-sm);
+    overflow: hidden;
+}
+
+.ig-module > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.ig-module > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Collapsed course-content panel + nested module toggles */
+.ig-toc-panel > summary,
+.ig-toc-panel details > summary,
+aside details > summary {
+    list-style: none;
+}
+
+.ig-toc-panel > summary::-webkit-details-marker,
+.ig-toc-panel details > summary::-webkit-details-marker,
+aside details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ig-toc-panel > summary::after {
+    content: '˅';
+    font-size: 11px;
+    color: var(--ig-muted);
+    margin-left: 4px;
+}
+
+.ig-toc-panel[open] > summary::after {
+    content: '˄';
+}
+
+/* Stats — compact professional SaaS scale. Numeric values stay small so
+   real production data (1.2K learners, 25.4K reviews) never dominates
+   the card; labels remain readable. */
+.ig-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    min-width: 0;
+}
+
+.ig-stat-ic {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    background: rgba(37, 99, 235, 0.1);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+}
+
+.ig-stat-num {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--ig-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+/* Compact stat label */
+.ig-stat-label {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ig-muted);
+    font-weight: 600;
+}
+
+/* Word-breaking / overflow helpers.
+   Natural wrapping is the default; technical identifiers
+   (emails, transaction/reference IDs, URLs, file names) may use
+   .ig-break-id for safe wrapping anywhere. */
+.ig-min-w-0 {
+    min-width: 0;
+}
+
+.ig-break-id {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Lesson reading column */
+.ig-read {
+    max-width: 768px;
+}
+
+.ig-read .lesson-cell-text {
+    font-size: 17px;
+    line-height: 1.85;
+}
+
+.ig-read pre code {
+    font-size: 13.5px;
+}
+
+/* Code cells scroll instead of breaking layout */
+.ig-code-scroll pre {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+/* Responsive video */
+.ig-video-frame {
+    position: relative;
+    padding-top: 56.25%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+}
+
+.ig-video-frame iframe,
+.ig-video-frame video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* Mobile course drawer */
+.ig-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 15, 36, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 60;
+}
+
+.ig-drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 360px);
+    z-index: 61;
+    background: var(--ig-surface);
+    border-right: 1px solid var(--ig-line);
+    box-shadow: var(--ig-shadow-md);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Focus visibility */
+.ig-btn:focus-visible,
+.ig-toc-item:focus-visible,
+.ig-module > summary:focus-visible,
+a:focus-visible,
+button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.55);
+    outline-offset: 2px;
+}
+
+/* Quiet supporting rails (navigation second, progress third) */
+.ig-rail {
+    background: var(--ig-surface);
+    border: 1px solid var(--ig-line);
+    border-radius: 16px;
+    box-shadow: none;
+}
+
+.ig-rail-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ig-muted);
+}
+
+.ig-rail .ig-toc-item {
+    padding: 7px 9px;
+    gap: 9px;
+    border-radius: 10px;
+}
+
+.ig-rail .ig-toc-item .ig-state {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+}
+
+/* Reading widths: text stays comfortable, media breathes */
+.ig-focus-mode {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* Focus widens the reading measure on desktop instead of narrowing it */
+@media (min-width: 1024px) {
+    .ig-focus-mode .ig-read > .lesson-cell-text,
+    .ig-focus-mode .ig-read > .ig-callout {
+        max-width: 58rem;
+    }
+
+    .ig-focus-mode .ig-read figure > div {
+        max-width: 100% !important;
+    }
+}
+
+/* Lesson shell breaks out of the centered app container on wide screens
+   so desktop gets a true workspace (contained again past 1520px). */
+.ig-lesson-shell {
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+    overflow-x: clip;
+}
+
+.ig-lesson-inner {
+    width: 100%;
+    margin-inline: auto;
+}
+
+@media (min-width: 1560px) {
+    .ig-lesson-inner {
+        max-width: 1520px;
+    }
+}
+
+/*
+ * Responsive visibility helpers (see note below).
+ *
+ * NOTE (Tailwind v4 cascade layers): plain CSS in this file is UNLAYERED and
+ * therefore beats utilities like `hidden` / `lg:hidden` (which live in
+ * @layer utilities) at equal specificity. Any element combining an unlayered
+ * display rule (e.g. .ig-btn{display:inline-flex}) with a responsive hiding
+ * utility will NOT hide. These helpers live AFTER all component rules so
+ * they win by source order; use them instead of mixing.
+ */
+.show-on-desktop-only {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .show-on-desktop-only {
+        display: inline-flex;
+    }
+
+    .hide-on-desktop {
+        display: none !important;
+    }
+
+    /* Drawers are a mobile-only pattern; never show them on desktop. */
+    .ig-drawer,
+    .ig-drawer-backdrop {
+        display: none !important;
+    }
+}
+
+.ig-read > .lesson-cell-text,
+.ig-read > .ig-callout {
+    max-width: 46rem;
+}
+
+.ig-read > figure,
+.ig-read > .code-wrapper,
+.ig-read > div:has(> .code-wrapper) {
+    max-width: 100%;
+}
+
+/* Code hardening: only the block scrolls, never the page */
+.code-wrapper,
+.ig-code-scroll {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.code-wrapper pre,
+.ig-code-scroll pre {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.code-wrapper pre code {
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+/* Quiz tap targets + calm mobile padding */
+.quiz-container label {
+    min-height: 48px;
+}
+
+/* Responsive lesson typography: smaller on phones, comfortable on desktop */
+@media (max-width: 640px) {
+    .ig-read .lesson-cell-text {
+        font-size: 15px;
+        line-height: 1.75;
+    }
+
+    .ig-read pre code {
+        font-size: 12.5px;
+    }
+
+    .quiz-container {
+        padding: 16px !important;
+    }
+}
+
+@media (min-width: 641px) {
+    .ig-read .lesson-cell-text {
+        font-size: 16px;
+        line-height: 1.8;
+    }
+}
+
+/* Prevent horizontal page overflow from wide lesson content */
+.ig-no-overflow {
+    overflow-x: clip;
+    min-width: 0;
+}
+
+.ig-no-overflow img,
+.ig-no-overflow table {
+    max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ig-boot-track > span {
+        animation: none;
+    }
+
+    .ig-card-hover,
+    .ig-card-hover:hover,
+    .ig-btn,
+    .ig-toc-item,
+    .ig-progress > span {
+        transition: none;
+    }
+
+    .ig-card-hover:hover {
+        transform: none;
+    }
+}

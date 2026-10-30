@@ -19,14 +19,16 @@ return new class extends Migration
                 ->constrained('creators')
                 ->cascadeOnDelete();
 
-            // Career & Skill
+            // Career & Skill (optional taxonomy — creators are never forced to pick one)
             $table->foreignId('career_id')
+                ->nullable()
                 ->constrained('careers')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->foreignId('skill_id')
+                ->nullable()
                 ->constrained('skills')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->string('name');
             $table->string('slug')->unique();
@@ -53,6 +55,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('courses_tables');
+        Schema::dropIfExists('courses');
     }
 };

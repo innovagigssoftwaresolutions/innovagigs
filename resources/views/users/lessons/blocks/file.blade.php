@@ -1,6 +1,6 @@
 @if(is_array($data))
 <div style="display: flex; flex-direction: column; gap: 32px;">
-    <h2 class="text-gray-900 dark:text-white" style="font-size: 20px; font-weight: 800; margin: 0;">Resources &
+    <h2 class="text-gray-900" style="font-size: 20px; font-weight: 800; margin: 0;">Resources &
         Attachments</h2>
 
     @foreach($data as $block)
@@ -61,7 +61,7 @@
         </h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;">
             @foreach($block['items'] as $link)
-            <a href="{{ $link['url'] }}" target="_blank" class="bg-gray-50/50 dark:bg-zinc-800/50"
+            <a href="{{ $link['url'] }}" target="_blank" class="bg-gray-50/50"
                 style="display: flex; align-items: center; justify-content: space-between; padding: 10px; border-radius: 14px; border: 1px solid rgba(128,128,128,0.2); text-decoration: none; color: inherit; transition: all 0.2s ease;"
                 onmouseover="this.style.borderColor='#2563eb'; this.style.transform='translateY(-2px)';"
                 onmouseout="this.style.borderColor='rgba(128,128,128,0.2)'; this.style.transform='translateY(0)';">

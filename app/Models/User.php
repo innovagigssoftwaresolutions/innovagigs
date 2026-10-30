@@ -23,7 +23,13 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
         'password',
+        'role',
+        'must_change_password',
+        'suspended_at',
+        'suspension_reason',
+        'is_primary_admin',
     ];
 
     /**
@@ -48,6 +54,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
+            'suspended_at' => 'datetime',
+            'is_primary_admin' => 'boolean',
         ];
     }
 
@@ -66,5 +75,61 @@ class User extends Authenticatable
     public function enrollments()
     {
         return $this->hasMany(Enrollment::class);
+    }
+
+    public function courseReviews()
+    {
+        return $this->hasMany(CourseReviews::class);
+    }
+
+    /**
+     * Active enrollment check used to gate course reviews.
+     */
+    public function hasActiveEnrollment(int $courseId): bool
+    {
+        return $this->enrollments()
+            ->where('course_id', $courseId)
+            ->where('active', true)
+            ->exists();
+    }
+
+    /**
+     * An educator ("creator") is a user whose email is registered in the
+     * creators table (the canonical link), or who carries the creator/admin
+     * role, or who is linked via creators.user_id. Any one match grants
+     * creator access — this keeps old and new rows working.
+     */
+    public function isCreator(): bool
+    {
+        if (in_array($this->role ?? null, ['creator', 'admin'], true)) {
+            return true;
+        }
+
+        if (Creators::where('email', $this->email)->exists()) {
+            return true;
+        }
+
+        return $this->id
+            && Creators::where('user_id', $this->id)->exists();
+    }
+
+    public function isAdmin(): bool
+    {
+        return ($this->role ?? null) === 'admin';
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    public function isPrimaryAdmin(): bool
+    {
+        return (bool) ($this->is_primary_admin ?? false);
+    }
+
+    public function creatorProfile()
+    {
+        return $this->hasOne(Creators::class, 'user_id');
     }
 }

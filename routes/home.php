@@ -1,0 +1,108 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Home routes — public marketplace pages
+|--------------------------------------------------------------------------
+| No authentication. Only published + non-suspended courses are ever
+| surfaced here (enforced in each route/component).
+*/
+
+Route::get('/', function () {
+    // Cached: homepage is the highest-traffic page and these sections only
+    // change when courses/reviews/educators change (see CourseObserver,
+    // CourseReviewsObserver, CreatorsObserver). 1h TTL, explicit invalidation.
+    $topRated = \Illuminate\Support\Facades\Cache::remember('home:top_rated', 3600, function () {
+        // Top rated: published courses with at least one review, ordered by
+        // real average rating (then review count). Unrated courses excluded.
+        return \App\Models\Course::visible()
+            ->with([
+                'creator:id,name,avatar',
+                'modules:id,course_id,published',
+                'modules.lessons:id,module_id,published',
+            ])
+            ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
+            ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
+            ->whereHas('reviews', fn ($q) => $q->visible())
+            ->orderByDesc('reviews_avg_rating')
+            ->orderByDesc('reviews_count')
+            ->latest()
+            ->take(3)
+            ->get()
+            ->map(fn ($c) => \App\Support\PublicCourse::toCard($c))
+            ->toArray();
+    });
+
+    // Latest: newest published courses first (drafts/suspended excluded by scope).
+    $latestCourses = \Illuminate\Support\Facades\Cache::remember('home:latest', 3600, function () {
+        return \App\Models\Course::visible()
+            ->with([
+                'creator:id,name,avatar',
+                'modules:id,course_id,published',
+                'modules.lessons:id,module_id,published',
+            ])
+            ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
+            ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
+            ->latest()
+            ->take(6)
+            ->get()
+            ->map(fn ($c) => \App\Support\PublicCourse::toCard($c))
+            ->toArray();
+    });
+
+    $educators = \Illuminate\Support\Facades\Cache::remember('home:educators', 3600, function () {
+        return \App\Models\Creators::whereHas('courses', fn ($q) => $q->visible())
+            ->withCount(['courses' => fn ($q) => $q->visible()])
+            ->take(3)
+            ->get(['id', 'name', 'avatar', 'bio'])
+            ->map(fn ($e) => [
+                'name' => $e->name,
+                'avatar' => $e->avatar,
+                'bio' => $e->bio,
+                'courses_count' => $e->courses_count,
+            ])
+            ->toArray();
+    });
+
+    $counts = \Illuminate\Support\Facades\Cache::remember('home:counts', 3600, function () {
+        return [
+            'courses' => \App\Models\Course::visible()->count(),
+            'educators' => \App\Models\Creators::whereHas('courses', fn ($q) => $q->visible())->count(),
+        ];
+    });
+
+    return view('welcome', [
+        'courses' => $latestCourses,
+        'topRated' => $topRated,
+        'educators' => $educators,
+        'courseCount' => $counts['courses'],
+        'educatorCount' => $counts['educators'],
+    ]);
+})->name('home');
+
+Route::get('courses', \App\Livewire\Marketplace\Browse::class)->name('courses');
+Route::get('courses/{slug}', \App\Livewire\Marketplace\CoursePage::class)->name('course.show');
+
+Route::view('why-choose-us', 'pages.why')->name('why');
+Route::view('faq', 'pages.faq')->name('faq');
+Route::view('terms', 'pages.terms')->name('terms');
+Route::view('privacy', 'pages.privacy')->name('privacy');
+Route::view('become-educator', 'pages.educator')->name('educator');
+Route::view('become-educator/register', 'pages.educator-register')->name('educator.register');
+Route::view('organisations', 'pages.organisations')->name('organisations');
+
+// Buy entry: preserves purchase intent across login/register, then hands to checkout.
+// Suspended courses are never purchasable.
+Route::get('buy/{slug}', function ($slug) {
+    $course = \App\Models\Course::visible()->where('slug', $slug)->firstOrFail();
+
+    if (auth()->check()) {
+        return redirect()->route('checkout', $course->slug);
+    }
+
+    session(['checkout_after_auth' => route('checkout', $course->slug, false)]);
+
+    return redirect()->route('login');
+})->name('buy');
