@@ -1,444 +1,249 @@
-<div class="" wire:key="lesson-player-{{ $lesson->id }}">
-
+<div class="ig-page ig-lesson-shell" wire:key="lesson-player-{{ $lesson->id }}" x-data="{ drawer: false, focus: false }">
     <style>
-        .nav-bar {
-            padding: 12px 16px;
-        }
-
-        /* Default Desktop Styles */
-        .nav-btn {
-            padding: 10px 20px;
-            font-size: 14px;
-        }
-
-        .btn-icon {
-            display: none;
-        }
-
-        /* Hide single arrows on desktop */
-        .course-title {
-            font-size: 16px;
-        }
-
-        .module-title {
-            font-size: 14px;
-        }
-
-
-
-        /* Mobile Styles (Screens smaller than 640px) */
-        @media screen and (max-width: 640px) {
-            .nav-bar {
-                padding: 8px 12px;
-                font-size: 10px;
-            }
-
-            .nav-btn {
-                padding: 2px 12px;
-                /* Smaller padding */
-                min-width: 44px;
-                /* Circular feel for icon-only */
-            }
-
-            /* Swap text for icons to save space */
-            .btn-text {
-                display: none;
-            }
-
-            .btn-icon {
-                display: inline-block;
-                font-size: 18px;
-                font-weight: bold;
-            }
-
-            /* Shrink the center text so it doesn't wrap awkwardly */
-            .course-title {
-                font-size: 11px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-            }
-
-            .module-title {
-                font-size: 12px;
-                display: -webkit-box;
-                -webkit-line-clamp: 1;
-                /* Limit to 1 line */
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-        }
+        [x-cloak] { display: none !important; }
+        .ig-video-legacy iframe { width: 100% !important; height: 100% !important; border: 0; }
     </style>
-    {{-- MAIN LEARNING AREA --}}
-    <div class="lg:col-span-3 space-y-6">
-        {{-- 1. PREMIUM NAV BAR --}}
-        <div class="nav-bar-container" style="padding: 0.5rem 1rem; margin-bottom: 2rem;">
 
-            {{-- Tailwind handles the BG and Blur here --}}
-            <div class="bg-white dark:bg-zinc-800 bg-opacity-40 backdrop-filter backdrop-blur-xl"
-                style="border: 1px solid rgba(128,128,128,0.2); border-radius: 20px; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);">
+    @php
+        $flatLessons = $modules->pluck('lessons')->flatten()->values();
+        $position = $flatLessons->search(fn ($l) => $l->id === $lesson->id);
+        $position = $position === false ? 0 : $position + 1;
+        $hasCells = $lesson->cells->isNotEmpty();
+        $isDone = in_array($lesson->id, $completedLessonIds);
+        $headings = $hasCells ? $lesson->cells->where('type', 'heading')->values() : collect();
+    @endphp
 
-                {{-- Previous Button --}}
-                <div style="flex: 1; display: flex; justify-content: flex-start;">
-                    @if($previousLesson)
-                    <a href="{{ route('learn.lesson', [$course->slug, $previousLesson->slug]) }}"
-                        style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 12px; font-size: 13px; font-weight: 700; transition: all 0.2s ease;"
-                        onmouseover="this.style.background='#1d4ed8'; this.style.transform='translateX(-3px)';"
-                        onmouseout="this.style.background='#2563eb'; this.style.transform='translateX(0)';">
-                        <span class="desktop-text">← Previous</span>
-                        <span class="mobile-icon" style="display:none;">←</span>
-                    </a>
+    {{-- Mobile lesson bar --}}
+    {{-- Keep this below the app sidebar (z-20) so opening the main navigation
+         never leaves the lesson title bar floating above it. --}}
+    <div class="lg:hidden sticky top-0 z-10 border-b" style="background: var(--ig-surface); border-color: var(--ig-line);">
+        <div class="flex items-center gap-2 px-3 py-2.5">
+            <button type="button" @click="drawer = true" aria-label="Open course content"
+                class="ig-btn ig-btn-ghost shrink-0" style="min-height: 42px; padding: 8px 12px;">
+                ☰ <span class="text-[13px]">Content</span>
+            </button>
+            <div class="min-w-0 flex-1">
+                <p class="text-[13px] font-bold truncate" style="color: var(--ig-ink);">{{ $lesson->title }}</p>
+            </div>
+            <span class="ig-chip {{ $isDone ? 'is-green' : 'is-blue' }} shrink-0">{{ $isDone ? '✓ Done' : $courseProgressPercent . '%' }}</span>
+        </div>
+        <x-learn.progress-bar :value="$courseProgressPercent" />
+    </div>
+
+    <div class="ig-lesson-inner px-3 py-5 sm:px-6 sm:py-7">
+            {{-- Minimal context row + focus toggle --}}
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <a href="{{ route('my-course', $course->slug) }}" class="ig-meta font-semibold hover:underline truncate text-[12.5px]">
+                    ← {{ \Illuminate\Support\Str::limit($course->name, 40) }}
+                </a>
+                <button type="button" @click="focus = !focus" aria-pressed="false"
+                    x-bind:aria-pressed="focus.toString()"
+                    class="ig-btn ig-btn-ghost show-on-desktop-only shrink-0" style="min-height: 36px; padding: 5px 13px; font-size: 12.5px;"
+                    x-text="focus ? 'Exit focus' : '◉ Focus'"></button>
+            </div>
+
+            <div class="grid gap-5 items-start lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_160px]"
+                x-bind:class="focus && 'ig-focus-mode'">
+                {{-- Left: collapsed course content (revealed on demand) --}}
+                <aside class="hidden lg:block lg:sticky lg:top-4 min-w-0" aria-label="Course content"
+                    x-show="!focus" x-transition.opacity>
+                    <details class="ig-rail ig-toc-panel p-1.5">
+                        <summary class="flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer list-none">
+                            <span class="ig-rail-title">Course content</span>
+                            <span class="ig-meta text-[12px] font-extrabold tabular-nums">{{ $courseProgressPercent }}%</span>
+                        </summary>
+                        <div class="max-h-[calc(100vh-220px)] overflow-y-auto pr-0.5 pb-1">
+                            @include('users.lessons.toc-list', ['collapsible' => true])
+                        </div>
+                    </details>
+                </aside>
+
+                {{-- Center: learning content (primary) --}}
+                <article class="min-w-0">
+                    <header class="mb-5">
+                        <p class="text-[13px] font-bold" style="color: var(--ig-learn);">{{ $lesson->module->title ?? $course->name }}</p>
+                        <h1 class="ig-display text-[22px] sm:text-2xl lg:text-[28px] mt-0.5">{{ $lesson->title }}</h1>
+                        <p class="ig-meta mt-1 text-[12.5px]">Lesson {{ $position }} of {{ $flatLessons->count() }}</p>
+                    </header>
+
+                    {{-- Legacy cinematic video (pre-cell lessons only) --}}
+                    @if ($lesson->cells->isEmpty() && $lesson->content_type === 'video')
+                        <div class="mb-6" style="max-width: 860px;">
+                            <div id="video-loader" class="ig-shimmer"
+                                style="position: relative; padding-top: 56.25%; background: #000; border-radius: 16px; overflow: hidden;">
+                            </div>
+                            <div id="video-content" style="display: none; position: relative; padding-top: 56.25%; background: #000; border-radius: 16px; overflow: hidden;">
+                                @if ($lesson->video_type === 'youtube' || $lesson->video_type === 'vimeo')
+                                    @php $safeEmbed = \App\Support\VideoUrl::parse($lesson->video_source)['embed_url']; @endphp
+                                    @if ($safeEmbed)
+                                        <div class="ig-video-legacy" style="position: absolute; inset: 0;"><iframe src="{{ $safeEmbed }}" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+                                    @endif
+                                @elseif($lesson->video_type === 'file')
+                                    <video playsinline controls preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;">
+                                        <source src="{{ $lesson->video_source }}" type="video/mp4">
+                                    </video>
+                                @endif
+                            </div>
+                        </div>
                     @endif
-                </div>
 
-                {{-- Center Info: Breadcrumbs --}}
-                <div style="flex: 2; text-align: center; padding: 0 10px;">
-                    <div class="text-gray-900 dark:text-white"
-                        style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        {{ $course->name }}
+                    <div class="ig-lesson-flow">
+                        @if ($hasCells)
+                            <div class="ig-read ig-no-overflow" style="display: flex; flex-direction: column; gap: 26px;">
+                                @foreach ($lesson->cells as $cell)
+                                    @if ($cell->type === 'quiz')
+                                        @if ($quiz && empty($quizInlineRendered))
+                                            <div id="lesson-quiz">
+                                                @include('users.lessons.cells.quiz-form')
+                                            </div>
+                                            @php $quizInlineRendered = true; @endphp
+                                        @endif
+                                    @else
+                                        @if ($cell->type !== 'text' || trim(strip_tags($cell->content['html'] ?? '')) !== '')
+                                            @includeIf('users.lessons.cells.' . $cell->type, ['cell' => $cell])
+                                        @endif
+                                    @endif
+                                @endforeach
+                            </div>
+                        @endif
+
+                        {{-- Keep legacy lesson material visible while educators
+                             gradually move content into ordered cells. --}}
+                        @if (is_array($lesson->content) && count($lesson->content))
+                            <div class="ig-read {{ $hasCells ? 'mt-7' : '' }}" style="display: flex; flex-direction: column; gap: 28px;">
+                                @foreach ($lesson->content as $block)
+                                    @includeIf('users.lessons.blocks.' . $block['type'], ['data' => $block['data']])
+                                @endforeach
+                            </div>
+                        @endif
+                        @if ($lesson->attachments)
+                            <div id="attachments-wrapper" class="mt-8">
+                                <div id="attachments-loader">
+                                    <x-preloader.skeleton :lines="2" :title="false" />
+                                </div>
+                                <div id="attachments-content" style="display: none;">
+                                    @include('users.lessons.blocks.file', ['data' => $lesson->attachments])
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- Quiz fallback (lessons without a quiz cell) --}}
+                        @if ($quiz && empty($quizInlineRendered))
+                            <div id="lesson-quiz" class="mt-8">
+                                @include('users.lessons.cells.quiz-form')
+                            </div>
+                        @endif
                     </div>
-                    <div class="text-gray-900 dark:text-white"
-                        style="font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        {{ $lesson->module->title }}
-                    </div>
-                </div>
 
-                {{-- Next Button --}}
-                <div style="flex: 1; display: flex; justify-content: flex-end;">
-                    @if($nextLesson)
-                    <a href="{{ route('learn.lesson', [$course->slug, $nextLesson->slug]) }}"
-                        style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 12px; font-size: 13px; font-weight: 700; transition: all 0.2s ease;"
-                        onmouseover="this.style.background='#1d4ed8'; this.style.transform='translateX(3px)';"
-                        onmouseout="this.style.background='#2563eb'; this.style.transform='translateX(0)';">
-                        <span class="desktop-text">Next →</span>
-                        <span class="mobile-icon" style="display:none;">→</span>
-                    </a>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <style>
-            /* Responsive text for buttons */
-            @media (max-width: 640px) {
-                .desktop-text {
-                    display: none !important;
-                }
-
-                .mobile-icon {
-                    display: inline !important;
-                    font-size: 18px;
-                }
-            }
-        </style>
-
-        {{-- 2. CINEMATIC VIDEO SECTION --}}
-        <div style="width: 100%; max-width: 1000px; margin: 0 auto; padding: 0 1rem;">
-            @if($lesson->content_type === 'video')
-            <div class="video-wrapper"
-                style="position: relative; padding-top: 56.25%; background: #000; border-radius: 24px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border: 1px solid rgba(128,128,128,0.1);">
-                @if($lesson->video_type === 'youtube' || $lesson->video_type === 'vimeo')
-                <div class="iframe-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
-                    {!! $lesson->video_source !!}
-                </div>
-                @elseif($lesson->video_type === 'file')
-                <video playsinline controls preload="metadata"
-                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain;">
-                    <source src="{{ $lesson->video_source }}" type="video/mp4">
-                </video>
-                @endif
-            </div>
-            @endif
-        </div>
-
-        <style>
-            /* Ensure iframe covers the container */
-            .iframe-container iframe {
-                width: 100% !important;
-                height: 100% !important;
-                border: none !important;
-            }
-
-
-
-            /* Responsive text for buttons */
-            @media (max-width: 640px) {
-                .desktop-text {
-                    display: none !important;
-                }
-
-                .mobile-icon {
-                    display: inline !important;
-                    font-size: 18px;
-                }
-
-                .nav-bar-container {
-                    top: 0.5rem;
-                }
-            }
-        </style>
-
-
-        {{-- LESSON DETAILS --}}
-        <div
-            style="border: 1px solid rgba(128,128,128,0.2); border-radius: 24px; overflow: hidden; background: transparent;margin-top: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.05);" wire:ignore>
-
-            {{-- LESSON CONTENT --}}
-            <div style="padding: 40px 24px;">
-                <h1 class="text-gray-900 dark:text-white"
-                    style="font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 24px;">
-                    {{ $lesson->title }}
-                </h1>
-
-                {{-- CONTENT BLOCKS --}}
-                @if(is_array($lesson->content))
-                <div style="display: flex; flex-direction: column; gap: 32px;">
-                    @foreach($lesson->content as $block)
-                    @includeIf('users.lessons.blocks.' . $block['type'], ['data' => $block['data']])
-                    @endforeach
-                </div>
-                @endif
-
-                {{-- FILE ATTACHMENTS SECTION --}}
-                @if(!empty($lesson->attachments))
-                <div style="margin-top: 48px; padding-top: 32px; border-top: 1px solid rgba(128,128,128,0.15);">
-                    @include('users.lessons.blocks.file', ['data' => $lesson->attachments])
-                </div>
-                @endif
-            </div>
-        </div>
-
-        <br>
-
-
-        {{-- QUIZ --}}
-        @if($quiz)
-        <h2 class="text-2xl font-semibold mt-5 dark:text-white"> Lesson Quiz</h2>
-        <div class="quiz-container border rounded-xl p-6 space-y-6">
-
-            <div class="rounded-2xl "
-                style="position: relative; padding: 24px; background: rgba(255,255,255,0.02); backdrop-filter: blur(8px); margin-bottom: 30px;">
-
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    {{-- Left Side: Titles --}}
-                    <div>
-                        <h2 class="text-2xl font-bold tracking-tight dark:text-white"
-                            style="margin: 0; line-height: 1.2;">
-                            Quiz: {{ $quiz->title }}
-                        </h2>
-                        <div class=" items-center gap-x-4 gap-y-1 mt-2">
-                            <p class="text-sm font-medium dark:text-gray-400" style="margin: 0; opacity: 0.8;">
-                                <span style="color: #3b82f6;">●</span> Passing Score: <span class="dark:text-white">{{
-                                    $quiz->passing_score }}%</span>
-                            </p>
-                            <p class="text-sm font-medium dark:text-gray-400" style="margin: 0; opacity: 0.8;">
-                                <span style="color: #6366f1;">●</span> Attempts Used: <span class="dark:text-white">{{
-                                    $attemptNumber - 1 }}</span>
-                            </p>
+                    {{-- Lesson footer --}}
+                    <div class="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
+                        @if (!$isDone)
+                            <button type="button" wire:click="markCompleted" wire:loading.attr="disabled"
+                                class="ig-btn ig-btn-ghost">
+                                <span wire:loading.remove wire:target="markCompleted">✓ Mark complete</span>
+                                <span wire:loading wire:target="markCompleted">Saving…</span>
+                            </button>
+                        @endif
+                        <div class="flex gap-3 sm:ml-auto">
+                            @if ($previousLesson)
+                                <a href="{{ route('learn.lesson', [$course->slug, $previousLesson->slug]) }}" class="ig-btn ig-btn-ghost flex-1 sm:flex-none">← Previous</a>
+                            @endif
+                            @if ($nextLesson)
+                                <a href="{{ route('learn.lesson', [$course->slug, $nextLesson->slug]) }}" class="ig-btn ig-btn-primary flex-1 sm:flex-none">Next lesson →</a>
+                            @else
+                                <button type="button" wire:click="markCompleted" class="ig-btn ig-btn-primary flex-1 sm:flex-none">✨ Finish course</button>
+                            @endif
                         </div>
                     </div>
 
-                    {{-- Right Side: Status Badges --}}
-                    <div class="flex flex-col items-end gap-2">
-                        @if($quizSubmitted && $quizPassed)
-                        <span class="inline-flex items-center px-3 py-1 rounded-full font-bold uppercase tracking-wider"
-                            style="background-color: rgb(142, 244, 142); color: rgb(22, 101, 22);">
-                            ✔ Successfully Passed
-                        </span>
-                        @else
-                        <span
-                            class="inline-flex items-center px-3 py-1 rounded-full text-lg font-bold uppercase tracking-wider"
-                            style="background-color: rgb(215, 228, 255); color: rgb(27, 75, 153);">
-                            ✎ Quiz in Progress
-                        </span>
-                        @endif
-                    </div>
-                </div>
-
-                {{-- @if($showCorrectAnswers && !$quizPassed) --}}
-                <div
-                    class="mt-4 p-3 rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800/50">
-                    <p class="text-sm text-orange-600 dark:text-orange-400 font-medium"
-                        style="margin: 0; display: flex; align-items: center; gap: 8px;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="16" x2="12" y2="12"></line>
-                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                        </svg>
-                        Correct answers are now revealed to help you improve after several attempts on your own.
-                    </p>
-                </div>
-                {{-- @endif --}}
-
-                <hr style="margin-top: 20px; border: 0; border-top: 1px solid rgba(0,0,0,0.1); opacity: 0.1;"
-                    class="dark:border-gray-700">
-            </div>
-
-            {{-- QUESTIONS --}}
-            @foreach($quiz->questions as $question)
-            <div class="space-y-3">
-                <p class="font-medium">
-                    {{ $loop->iteration }}. {{ $question->text }}
-                </p>
-                <div class="space-y-2">
-                    @foreach($question->answers as $answer)
-                    @php
-                    $selected = ($responses[$question->id] ?? null) == $answer->id;
-                    $isCorrect = $answer->is_correct;
-
-                    // Default Neutral Style
-                    $innerStyle = "border: 1px solid rgba(128,128,128,0.2); background: transparent; color: inherit;";
-
-                    if ($quizSubmitted) {
-                    if ($selected && $isCorrect) {
-                    // Correct Selection
-                    $innerStyle = "border: 1px solid #16a34a; background: #f0fdf4; color: #16a34a; font-weight: 600;";
-                    } elseif ($selected && !$isCorrect) {
-                    // Wrong Selection
-                    $innerStyle = "border: 1px solid #dc2626; background: #fef2f2; color: #dc2626; font-weight: 600;";
-                    } elseif ($showCorrectAnswers && $isCorrect) {
-                    // Reveal Correct Answer (if user missed it)
-                    $innerStyle = "border: 1px dashed #16a34a; background: #f0fdf4; color: #16a34a;";
-                    }
-                    } elseif ($selected) {
-                    // Active selection before submission
-                    $innerStyle = "border: 2px solid #2563eb; background: rgba(37, 99, 235, 0.05); color: #2563eb;
-                    font-weight: 600;";
-                    }
-                    @endphp
-
-                    <label class="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all"
-                        style="{{ $innerStyle }} margin-bottom: 8px;">
-
-                        <input type="radio" wire:model="responses.{{ $question->id }}" value="{{ $answer->id }}"
-                            @disabled($quizSubmitted) style="cursor: pointer; width: 18px; height: 18px;" required>
-
-                        <span style="font-size: 15px;">{{ $answer->text }}</span>
-
-                        {{-- Optional Status Icon --}}
-                        @if($quizSubmitted && $selected)
-                        <span style="margin-left: auto; font-size: 14px;">
-                            {{ $isCorrect ? '✅' : '❌' }}
-                        </span>
-                        @endif
-                    </label>
-                    @endforeach
-
-                    {{-- ✅ SHOW CORRECT ANSWER ONCE --}}
-                    @if($quizSubmitted && !$quizPassed && $showCorrectAnswers)
-                    <div class="mt-2 flex items-center gap-2 text-sm" style="color:rgb(32, 168, 32) ;">
-                        <span class="text-lg">✅</span>
-                        <span>
-                            <strong>Correct answer:</strong>
-                            {{ $question->answers->firstWhere('is_correct', true)?->text }}
-                        </span>
-                    </div>
-                    @endif
-                </div>
-            </div>
-            @endforeach
-
-            {{-- RESULT --}}
-            @if($quizSubmitted)
-            <div class="border-t pt-4 space-y-2">
-                <p class="font-semibold">
-                    Score: {{ $quizScore }}%
-                </p>
-
-                @if($quizPassed)
-                <p class="font-medium text-green-600">
-                    ✔ Quiz passed — you may proceed to the next lesson!
-                </p>
-                @else
-                <p class="font-medium text-red-600 flex items-center">
-                    ✖ Quiz failed — please retry
-                    <button type="button" wire:click="resetQuiz"
-                        class="ml-4 px-2 py-1 mx-2 text-sm font-medium text-white bg-red-500 rounded-lg">
-                        Retry
+                    <button type="button" @click="drawer = true"
+                        class="ig-btn ig-btn-ghost ig-btn-block mt-4 hide-on-desktop lg:hidden">
+                        ☰ Open course content
                     </button>
-                </p>
-                @endif
-            </div>
-            @else
-            <button wire:click="submitQuiz"
-                class="inline-flex items-center px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-medium rounded-lg">
-                Submit Quiz
-            </button>
-            @endif
+                </article>
 
-        </div>
-        @endif
+                {{-- Right rail (xl only): progress, nothing else --}}
+                <aside class="hidden xl:block xl:sticky xl:top-4 min-w-0" aria-label="Progress"
+                    x-show="!focus" x-transition.opacity>
+                    <div class="ig-rail p-3">
+                        <p class="text-lg font-extrabold tabular-nums leading-none" style="color: var(--ig-ink);">{{ $courseProgressPercent }}<span class="text-[11px] font-bold">%</span></p>
+                        <div class="mt-2"><x-learn.progress-bar :value="$courseProgressPercent" label="Course progress" /></div>
+                        @if ($headings->isNotEmpty())
+                            <details class="mt-2">
+                                <summary class="ig-meta font-bold text-[12px] cursor-pointer py-1 list-none hover:underline">On this page</summary>
+                                <ul class="space-y-1 mt-1">
+                                    @foreach ($headings as $h)
+                                        <li>
+                                            <a href="#lesson-cell-{{ $h->id }}" class="ig-meta hover:underline line-clamp-2 text-[12px]">
+                                                {{ $h->content['text'] ?? 'Section' }}
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
+                    </div>
+                </aside>
 
-
-        {{-- LESSON FOOTER ACTIONS --}}
-        <div class="lesson-actions-bar"
-            style="margin-top: 60px; padding: 30px 0; border-top: 1px solid rgba(128,128,128,0.15); display: flex; align-items: center; justify-content: space-between; gap: 20px;">
-
-            {{-- Left Side: Back to Curriculum --}}
-            <a href="{{ route('my-course', $course->slug) }}" class="group"
-                style="display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 14px; border: 1px solid rgba(128,128,128,0.2); text-decoration: none; color: inherit; transition: all 0.3s ease;"
-                onmouseover="this.style.background='rgba(128,128,128,0.05)'; this.style.borderColor='rgba(128,128,128,0.4)';"
-                onmouseout="this.style.background='transparent'; this.style.borderColor='rgba(128,128,128,0.2)';">
-                <span
-                    style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 8px; background: rgba(128,128,128,0.1); font-size: 14px;">
-                    ☰
-                </span>
-                <span class="text-gray-900 dark:text-white"
-                    style="font-size: 14px; font-weight: 600; letter-spacing: -0.01em;">
-                    Back to Table of Contents
-                </span>
-            </a>
-
-            {{-- Right Side: Navigation / Completion --}}
-            <div style="display: flex; align-items: center; gap: 12px;">
-
-                {{-- Logic for Next Lesson --}}
-                @if($nextLesson)
-                <a href="{{ route('learn.lesson', [$course->slug, $nextLesson->slug]) }}"
-                    style="display: inline-flex; align-items: center; gap: 10px; padding: 14px 28px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 16px; font-size: 15px; font-weight: 700; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2);"
-                    onmouseover="this.style.transform='translateY(-3px)'; this.style.filter='brightness(1.1)';"
-                    onmouseout="this.style.transform='translateY(0)'; this.style.filter='brightness(1)';">
-                    Next Lesson <span style="font-size: 18px;">→</span>
-                </a>
-                @else
-                {{-- This appears only at the very end of the course --}}
-                <button wire:click="markCompleted"
-                    style="display: inline-flex; align-items: center; gap: 10px; padding: 14px 28px; background: linear-gradient(135deg, #7c3aed, #2563eb); color: #ffffff; border: none; border-radius: 16px; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 10px 20px rgba(124, 58, 237, 0.2);"
-                    onmouseover="this.style.transform='translateY(-3px) scale(1.02)'; this.style.filter='brightness(1.1)';"
-                    onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.filter='brightness(1)';">
-                    ✨ Finish Course
+                {{-- Focus-mode exit --}}
+                <button type="button" @click="focus = false" x-show="focus" x-cloak
+                    class="ig-btn ig-btn-primary show-on-desktop-only"
+                    style="position: fixed; bottom: 22px; right: 22px; z-index: 50; box-shadow: var(--ig-shadow-md);">
+                    Exit focus
                 </button>
-                @endif
             </div>
-        </div>
-
-        {{-- Responsive Mobile Adjustment --}}
-        <style>
-            @media (max-width: 640px) {
-                .lesson-actions-bar {
-                    flex-direction: column-reverse;
-                    align-items: stretch;
-                    text-align: center;
-                }
-
-                .lesson-actions-bar a,
-                .lesson-actions-bar button {
-                    width: 100%;
-                    justify-content: center;
-                }
-            }
-        </style>
-
     </div>
+
+    {{-- Mobile drawer --}}
+    <div x-show="drawer" x-cloak class="ig-drawer-backdrop lg:hidden" @click="drawer = false" aria-hidden="true"></div>
+    <aside x-show="drawer" x-cloak
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+        x-transition:leave="transition ease-in duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full"
+        class="ig-drawer lg:hidden" aria-label="Course content" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between p-4 border-b" style="border-color: var(--ig-line);">
+            <div class="min-w-0">
+                <p class="text-[11px] font-extrabold uppercase tracking-[0.12em]" style="color: var(--ig-muted);">Course content</p>
+                <p class="font-bold text-[14px] truncate" style="color: var(--ig-ink);">{{ $course->name }}</p>
+            </div>
+            <button type="button" @click="drawer = false" aria-label="Close course content"
+                class="ig-btn ig-btn-ghost shrink-0" style="min-height: 42px; padding: 8px 14px;">✕</button>
+        </div>
+        <div class="p-3">
+            @include('users.lessons.toc-list')
+        </div>
+    </aside>
 
     {{-- JS for code highlighting --}}
     <script>
         document.addEventListener('livewire:navigated', () => {
-            if (window.Prism) {
-                Prism.highlightAll();
+            if (window.hljs) {
+                document.querySelectorAll('pre code').forEach((el) => { hljs.highlightElement(el); });
             }
         });
     </script>
 
+    <script>
+        window.addEventListener("load", function() {
+            requestAnimationFrame(() => {
+                const attachmentsLoader = document.getElementById("attachments-loader");
+                const attachmentsContent = document.getElementById("attachments-content");
+                if (!attachmentsLoader || !attachmentsContent) return;
+                attachmentsLoader.style.display = "none";
+                attachmentsContent.style.display = "block";
+            });
+        });
+    </script>
 
+    {{-- LAZY LOAD SCRIPT --}}
+    <script>
+        window.addEventListener("load", function() {
+            const loader = document.getElementById("video-loader");
+            const video = document.getElementById("video-content");
+            if (!loader || !video) return;
+            setTimeout(() => {
+                loader.style.display = "none";
+                video.style.display = "block";
+            }, 300);
+        });
+    </script>
 </div>

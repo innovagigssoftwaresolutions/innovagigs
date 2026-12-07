@@ -1,18 +1,18 @@
 <div class="container mx-auto px-4 py-8">
 
     <div>
-        <h1 class="text-left text-2xl font-semibold text-gray-800 dark:text-gray-100">
+        <h1 class="text-left text-2xl font-semibold text-gray-800">
             My Completed Courses
         </h1>
     </div>
     <br>
 
     @if(empty($completedCourses))
-    <h2 class="text-center text-sm font-semibold text-gray-800 dark:text-gray-100">
+    <h2 class="text-center text-sm font-semibold text-gray-800">
         You Have not completed any courses yet.
     </h2>
     @else
-    <h2 class="text-center text-sm font-semibold text-gray-800 dark:text-gray-100 mb-5">
+    <h2 class="text-center text-sm font-semibold text-gray-800 mb-5">
         You can download and apply for your certificates here
     </h2>
     <div class="courses-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

@@ -11,7 +11,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Laravel Cloud terminates TLS at the load balancer — trust proxies
+        // so URL generation, secure cookies, and validation see HTTPS.
+        $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+            'creator' => \App\Http\Middleware\EnsureCreator::class,
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'not.suspended' => \App\Http\Middleware\EnsureNotSuspended::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

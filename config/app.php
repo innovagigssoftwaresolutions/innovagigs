@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Primary Administrator (seeded via PrimaryAdminSeeder)
+    |--------------------------------------------------------------------------
+    | Read via config() so seeding works with config:cache. The password is
+    | only ever used to hash the initial primary admin and is never logged.
+    |
+    */
+
+    'admin_name' => env('ADMIN_NAME', 'Primary Admin'),
+    'admin_email' => env('ADMIN_EMAIL'),
+    'admin_password' => env('ADMIN_PASSWORD'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |
