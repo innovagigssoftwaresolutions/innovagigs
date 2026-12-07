@@ -14,7 +14,7 @@
             <a href="{{ route('admin.dashboard') }}" class="me-5 flex items-center gap-2.5 rtl:space-x-reverse" wire:navigate>
                 <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-8 h-8 object-contain">
                 <span>
-                    <span class="block font-extrabold tracking-tight text-[16px] leading-tight" style="color: var(--ig-ink);">Innovagigs</span>
+                    <span class="block font-extrabold tracking-tight text-[16px] leading-tight" style="color: var(--ig-ink);">Crescias</span>
                     <span class="block text-[10.5px] font-extrabold tracking-[0.14em]" style="color: var(--ig-learn);">ADMIN</span>
                 </span>
             </a>
@@ -99,7 +99,7 @@
 
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 min-w-0">
                 <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-7 h-7 object-contain">
-                <span class="font-extrabold tracking-tight text-[15px] truncate">Innovagigs <span style="color: var(--ig-learn);">Admin</span></span>
+                <span class="font-extrabold tracking-tight text-[15px] truncate">Crescias <span style="color: var(--ig-learn);">Admin</span></span>
             </a>
 
             <flux:spacer />

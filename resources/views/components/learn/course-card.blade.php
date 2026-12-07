@@ -33,7 +33,7 @@
 
     <div class="flex flex-col flex-1 p-4">
         <h3 class="ig-h2 text-[17px] leading-snug">
-            <a href="{{ route('my-course', $c['slug']) }}" class="hover:text-blue-600 transition-colors">
+            <a href="{{ $public ? route('course.show', $c['slug']) : route('my-course', $c['slug']) }}" class="hover:text-blue-600 transition-colors">
                 {{ $c['name'] }}
             </a>
         </h3>
@@ -61,10 +61,9 @@
                 <span class="ig-meta font-semibold text-[12.5px]">
                     @if (($c['total_lessons'] ?? 0) > 0)
                         {{ $c['total_lessons'] }} lessons
-                        @if (!empty($c['level'])) · {{ $c['level'] }} @endif
-                    @elseif (!empty($c['level']))
-                        {{ $c['level'] }}
                     @endif
+                    @if (!empty($c['level'])) · {{ $c['level'] }} @endif
+                    @if (($c['purchases_count'] ?? 0) > 0) · {{ formatNumber((int) $c['purchases_count']) }} learners @endif
                 </span>
             </div>
             <a href="{{ route('course.show', $c['slug']) }}"

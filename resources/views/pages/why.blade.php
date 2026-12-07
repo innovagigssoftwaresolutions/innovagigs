@@ -2,10 +2,10 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div class="grid lg:grid-cols-[1.2fr_1fr] gap-8 lg:gap-12 items-start">
             <div>
-                <p class="ig-eyebrow text-[11px]">Why Innovagigs</p>
+                <p class="ig-eyebrow text-[11px]">Why Crescias</p>
                 <h1 class="ig-display text-[28px] sm:text-[36px] mt-1.5">Learning with structure, not just videos.</h1>
                 <p class="ig-body mt-4 text-[15.5px]" style="color: var(--ig-muted);">
-                    Innovagigs is a learning marketplace where educators and learning organisations publish
+                    Crescias is a learning marketplace where educators and learning organisations publish
                     structured, practical courses — and learners study them at their own pace.
                 </p>
                 <div class="flex flex-wrap gap-3 mt-6">

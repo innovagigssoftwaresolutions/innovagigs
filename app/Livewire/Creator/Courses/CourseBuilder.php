@@ -33,6 +33,7 @@ class CourseBuilder extends Component
     public ?int $lessonModuleId = null;
     public ?int $editingLessonId = null;
     public string $lessonTitle = '';
+    public bool $lessonStarterTemplate = false;
 
     public ?int $confirmingDeleteModule = null;
     public ?int $confirmingDeleteLesson = null;
@@ -220,6 +221,7 @@ class CourseBuilder extends Component
         $this->lessonModuleId = $moduleId;
         $this->editingLessonId = null;
         $this->lessonTitle = '';
+        $this->lessonStarterTemplate = false;
         $this->confirmingDeleteLesson = null;
     }
 
@@ -236,6 +238,7 @@ class CourseBuilder extends Component
         $this->lessonModuleId = null;
         $this->editingLessonId = null;
         $this->lessonTitle = '';
+        $this->lessonStarterTemplate = false;
     }
 
     public function saveLesson(): void
@@ -249,13 +252,24 @@ class CourseBuilder extends Component
         } else {
             $max = $module->lessons()->max('order') ?? 0;
             $title = trim($this->lessonTitle);
-            $module->lessons()->create([
+            $lesson = $module->lessons()->create([
                 'title' => $title,
                 'slug' => $this->uniqueLessonSlug($module->id, $title),
                 'content_type' => 'text',
                 'order' => $max + 1,
-                'published' => true,
+                // A lesson with an unfilled starter is kept private until the
+                // educator has reviewed it and explicitly publishes it.
+                'published' => ! $this->lessonStarterTemplate,
             ]);
+
+            if ($this->lessonStarterTemplate) {
+                $lesson->cells()->createMany([
+                    ['type' => 'video', 'content' => ['url' => '', 'title' => '', 'description' => ''], 'sort_order' => 1],
+                    ['type' => 'text', 'content' => ['html' => ''], 'sort_order' => 2],
+                    ['type' => 'quiz', 'content' => ['quiz_id' => null, 'title' => 'Knowledge check'], 'sort_order' => 3],
+                    ['type' => 'link', 'content' => ['title' => '', 'url' => '', 'description' => ''], 'sort_order' => 4],
+                ]);
+            }
         }
 
         $this->cancelLessonForm();
@@ -331,7 +345,7 @@ class CourseBuilder extends Component
 
     public function checklist(): array
     {
-        $this->course->loadMissing(['modules.lessons.cells', 'modules.lessons.quiz']);
+        $this->course->loadMissing(['modules.lessons.cells', 'modules.lessons.quizzes']);
 
         $hasModule = $this->course->modules->isNotEmpty();
         $hasLesson = $this->course->modules->flatMap->lessons->isNotEmpty();
@@ -340,7 +354,6 @@ class CourseBuilder extends Component
 
         return [
             'title' => trim((string) $this->course->name) !== '',
-            'image' => ! empty($this->course->thumbnail),
             'description' => trim((string) $this->course->description) !== '',
             'module' => $hasModule,
             'lesson' => $hasLesson,
@@ -351,7 +364,7 @@ class CourseBuilder extends Component
     public function render()
     {
         $modules = $this->course->modules()
-            ->with(['lessons.cells', 'lessons.quiz'])
+            ->with(['lessons.cells', 'lessons.quizzes'])
             ->orderBy('order')->orderBy('id')
             ->get();
 

@@ -3,7 +3,7 @@
         <div class="max-w-md mx-auto">
             <div class="flex items-center gap-2.5 justify-center">
                 <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-9 h-9 object-contain">
-                <span class="font-extrabold tracking-tight text-[18px]" style="color: var(--ig-ink);">Innovagigs</span>
+                <span class="font-extrabold tracking-tight text-[18px]" style="color: var(--ig-ink);">Crescias</span>
             </div>
             <h1 class="font-extrabold text-[26px] text-center mt-4" style="color: var(--ig-ink);">Creator Login</h1>
             <p class="text-center text-[14px] mt-1.5" style="color: var(--ig-muted);">Sign in to create and manage your courses.</p>

@@ -31,5 +31,6 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\Course::observe(\App\Observers\CourseObserver::class);
         \App\Models\CourseReviews::observe(\App\Observers\CourseReviewsObserver::class);
         \App\Models\Creators::observe(\App\Observers\CreatorsObserver::class);
+        \App\Models\Enrollment::observe(\App\Observers\EnrollmentObserver::class);
     }
 }

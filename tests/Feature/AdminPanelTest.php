@@ -32,7 +32,7 @@ test('educator application pages use the admin workspace', function () {
 
     $this->actingAs($admin)->get('/admin/educator-applications')
         ->assertOk()
-        ->assertSee('Innovagigs', false)
+        ->assertSee('Crescias', false)
         ->assertSee('ADMIN', false);
 
     $this->actingAs($admin)->get('/admin/educator-applications/'.$app->id)->assertOk();

@@ -35,7 +35,7 @@ Route::get('/', function () {
             ->toArray();
     });
 
-    // Latest: newest published courses first (drafts/suspended excluded by scope).
+    // Recently uploaded: newest published courses first.
     $latestCourses = \Illuminate\Support\Facades\Cache::remember('home:latest', 3600, function () {
         return \App\Models\Course::visible()
             ->with([
@@ -45,8 +45,31 @@ Route::get('/', function () {
             ])
             ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
             ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
+            ->withCount(['enrollments as purchases_count' => fn ($q) => $q->where('active', true)])
             ->latest()
             ->take(6)
+            ->get()
+            ->map(fn ($c) => \App\Support\PublicCourse::toCard($c))
+            ->toArray();
+    });
+
+    // Most purchased: only real, active enrolments count. Courses without a
+    // purchase never appear in this section.
+    $mostPurchased = \Illuminate\Support\Facades\Cache::remember('home:most_purchased', 3600, function () {
+        return \App\Models\Course::visible()
+            ->with([
+                'creator:id,name,avatar',
+                'modules:id,course_id,published',
+                'modules.lessons:id,module_id,published',
+            ])
+            ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
+            ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
+            ->withCount(['enrollments as purchases_count' => fn ($q) => $q->where('active', true)])
+            ->whereHas('enrollments', fn ($q) => $q->where('active', true))
+            ->orderByDesc('purchases_count')
+            ->orderByDesc('reviews_avg_rating')
+            ->latest()
+            ->take(3)
             ->get()
             ->map(fn ($c) => \App\Support\PublicCourse::toCard($c))
             ->toArray();
@@ -75,6 +98,7 @@ Route::get('/', function () {
 
     return view('welcome', [
         'courses' => $latestCourses,
+        'mostPurchased' => $mostPurchased,
         'topRated' => $topRated,
         'educators' => $educators,
         'courseCount' => $counts['courses'],

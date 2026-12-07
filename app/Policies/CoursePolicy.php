@@ -21,14 +21,27 @@ class CoursePolicy
         return null;
     }
 
-    /** Public catalog + detail pages. Suspended/draft = owner only. */
+    /**
+     * Public catalog + detail pages. Suspended courses are never viewable
+     * outside administration. Private/draft courses remain visible to their
+     * owner and to learners holding an active enrolment (who may need the
+     * detail page to leave a review).
+     */
     public function view(?User $user, Course $course): bool
     {
         if ($course->isVisible()) {
             return true;
         }
 
-        return $user !== null && Entitlement::isCourseOwner($user, $course);
+        if ($user === null || $course->isSuspended()) {
+            return false;
+        }
+
+        if (Entitlement::isCourseOwner($user, $course)) {
+            return true;
+        }
+
+        return Entitlement::hasActiveEnrollment($user, $course->id);
     }
 
     /** Entering the creator builder / editing basics. */

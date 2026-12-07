@@ -91,7 +91,7 @@
                                         </span>
                                         <span class="ig-meta block mt-0.5 text-[12.5px]">
                                             @if ($mins) Reading · {{ $mins }} min @else Lesson @endif
-                                            @if ($lesson->quiz) · ? Quiz @endif
+                                             @if ($lesson->quizzes->isNotEmpty()) · ? Quiz @endif
                                         </span>
                                     </span>
                                     @if ($current)

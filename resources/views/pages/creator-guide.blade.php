@@ -10,10 +10,10 @@
         $steps = [
             [1, 'Create your course', 'Go to Create Course, enter the course name, and save. Your course starts as a private draft.'],
             [2, 'Add your course image', 'Upload a clear thumbnail. Learners see it on the homepage, marketplace and course page.'],
-            [3, 'Create modules', 'Open your course and add modules — the chapters of your course, e.g. "HTML Fundamentals".'],
-            [4, 'Add lessons', 'Inside each module, add lessons — one focused topic per lesson, e.g. "HTML Elements and Forms".'],
-            [5, 'Add lesson content', 'Open a lesson and add content blocks in order: text, video, image, file, code.'],
-            [6, 'Add quizzes', 'Attach a knowledge check so learners can test themselves before moving on.'],
+            [3, 'Create modules', 'Open your course and organise it into modules, such as "Everyday conversations" or "Getting started".'],
+            [4, 'Add lessons', 'Inside each module, add lessons — one focused topic per lesson, such as "Ordering a meal" or "Choosing your first camera".'],
+            [5, 'Add lesson content', 'Add the mix that suits your teaching: video, written notes, audio, images, files, links, or an optional code example.'],
+            [6, 'Add quizzes', 'Create an optional knowledge check so learners can practise what they have learned.'],
             [7, 'Preview your course', 'Use Preview Course to see exactly what learners will see. Fix anything that looks off.'],
             [8, 'Publish', 'Complete the readiness checklist, then hit Publish Course. Your course goes live in the marketplace.'],
         ];
@@ -49,13 +49,11 @@ ADD LESSON
       │
       ▼
 ADD CONTENT CELLS
-      │
-      ├── Text
-      ├── Video
-      ├── Image
-      ├── File
-      ├── Code
-      └── Quiz
+       │
+       ├── Video and audio
+       ├── Written notes
+       ├── Quiz (optional)
+       └── Images, files, links and other resources
       │
       ▼
 PREVIEW
@@ -69,8 +67,8 @@ PUBLISH</pre>
             <p class="font-bold text-[14px]">Tips for great courses</p>
             <ul class="text-[13px] mt-2 space-y-1.5" style="color: var(--ig-muted);">
                 <li>· One focused topic per lesson — short lessons finish faster.</li>
-                <li>· Mix text, video and code so every lesson feels hands-on.</li>
-                <li>· End modules with a quiz to lock in what was learned.</li>
+                <li>· Choose the content types that work for your subject and learners.</li>
+                <li>· Add a quiz when it helps learners check their understanding.</li>
             </ul>
         </div>
         <div class="ig-card p-5">

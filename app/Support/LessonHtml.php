@@ -12,7 +12,7 @@ namespace App\Support;
  */
 class LessonHtml
 {
-    public const ALLOWED_TAGS = '<p><br><h1><h2><h3><h4><ul><ol><li><strong><em><u><a><blockquote><code><hr>';
+    public const ALLOWED_TAGS = '<p><br><h1><h2><h3><h4><ul><ol><li><strong><em><b><i><u><a><blockquote><code><hr>';
 
     public static function clean(?string $html): string
     {
@@ -21,6 +21,15 @@ class LessonHtml
         if (trim($html) === '') {
             return '';
         }
+
+        // Native contenteditable controls commonly emit these equivalents.
+        // Normalize them so saved editor formatting survives sanitization.
+        $html = preg_replace('/<\s*b(\s|>)/i', '<strong$1', $html);
+        $html = preg_replace('/<\s*\/\s*b\s*>/i', '</strong>', $html);
+        $html = preg_replace('/<\s*i(\s|>)/i', '<em$1', $html);
+        $html = preg_replace('/<\s*\/\s*i\s*>/i', '</em>', $html);
+        $html = preg_replace('/<\s*div\b[^>]*>/i', '<p>', $html);
+        $html = preg_replace('/<\s*\/\s*div\s*>/i', '</p>', $html);
 
         $html = strip_tags($html, self::ALLOWED_TAGS);
 

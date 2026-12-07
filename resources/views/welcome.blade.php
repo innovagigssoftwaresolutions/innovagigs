@@ -3,7 +3,7 @@
         {{-- Hero --}}
         <section class="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center pt-10 pb-12 sm:pt-14 sm:pb-16">
             <div class="min-w-0">
-                <p class="ig-eyebrow text-[11px]">Innovagigs learning marketplace</p>
+                <p class="ig-eyebrow text-[11px]">Crescias learning marketplace</p>
                 <h1 class="ig-display text-[32px] sm:text-[40px] mt-2">Learn skills that move you forward.</h1>
                 <p class="ig-body mt-4 text-[15.5px]" style="color: var(--ig-muted);">
                     Practical courses from educators, teachers and learning organisations.
@@ -24,46 +24,93 @@
                     </p>
                 @endif
             </div>
-            <div class="relative">
-                <img src="{{ asset('assets/images/pic1.jpeg') }}"
-                    alt="Learners studying together with a laptop" loading="eager" fetchpriority="high"
-                    class="w-full aspect-[4/3] object-cover" style="border-radius: 20px; border: 1px solid var(--ig-line);">
+            <div class="relative min-w-0">
+                {{-- Soft brand glow so the photo sits naturally in the hero --}}
+                <div aria-hidden="true" class="absolute -inset-2 sm:-inset-3"
+                    style="border-radius: 26px; background: linear-gradient(135deg, rgba(37,99,235,.12), rgba(124,58,237,.12));"></div>
+                <div class="relative overflow-hidden bg-white mx-auto lg:ml-auto w-full max-w-[540px]"
+                    style="border-radius: 20px; border: 1px solid var(--ig-line); box-shadow: var(--ig-shadow-md);">
+                    <img src="{{ asset('assets/images/pic1.jpeg') }}?v={{ filemtime(public_path('assets/images/pic1.jpeg')) }}"
+                        alt="A smiling learner surrounded by digital skills tools such as Python, Figma and AWS"
+                        width="1031" height="953"
+                        loading="eager" fetchpriority="high" decoding="async"
+                        class="block w-full h-auto">
+                </div>
             </div>
         </section>
 
-        {{-- Top rated (real review aggregates) --}}
-        @if (!empty($topRated) && count($topRated) > 0)
-            <section aria-label="Top rated courses" class="py-4">
+        {{-- Recently uploaded --}}
+        @if (($courseCount ?? 0) > 0)
+            <section aria-label="Recently uploaded courses" class="py-4">
                 <div class="flex items-end justify-between mb-4">
                     <div>
-                        <h2 class="ig-h2 text-[22px] sm:text-[26px]">Top rated courses</h2>
-                        <p class="ig-meta mt-1 text-[13px]">Loved by learners, ranked by real reviews.</p>
+                        <h2 class="ig-h2 text-[22px] sm:text-[26px]">Recently uploaded</h2>
+                        <p class="ig-meta mt-1 text-[13px]">The newest courses from our educators.</p>
                     </div>
                     <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    @foreach ($topRated as $course)
-                        <x-learn.course-card :course="$course" :public="true" />
-                    @endforeach
-                </div>
+                @if (!empty($courses))
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        @foreach ($courses as $course)
+                            <x-learn.course-card :course="$course" :public="true" />
+                        @endforeach
+                    </div>
+                @else
+                    <div class="ig-card p-6">
+                        <p class="font-bold text-[15px]" style="color: var(--ig-ink);">New courses are on the way.</p>
+                        <p class="ig-meta mt-1 text-[13.5px]">Check back soon, or browse all available courses.</p>
+                    </div>
+                @endif
             </section>
         @endif
 
-        {{-- Latest releases --}}
-        @if (!empty($courses) && count($courses) > 0)
-            <section aria-label="Latest courses" class="py-4">
+        {{-- Most purchased (real active purchases only) --}}
+        @if (($courseCount ?? 0) > 0)
+            <section aria-label="Most purchased courses" class="py-4">
                 <div class="flex items-end justify-between mb-4">
                     <div>
-                        <h2 class="ig-h2 text-[22px] sm:text-[26px]">Latest courses</h2>
-                        <p class="ig-meta mt-1 text-[13px]">Fresh from our educators.</p>
+                        <h2 class="ig-h2 text-[22px] sm:text-[26px]">Most purchased</h2>
+                        <p class="ig-meta mt-1 text-[13px]">Courses learners are choosing right now.</p>
                     </div>
                     <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    @foreach ($courses as $course)
-                        <x-learn.course-card :course="$course" :public="true" />
-                    @endforeach
+                @if (!empty($mostPurchased))
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        @foreach ($mostPurchased as $course)
+                            <x-learn.course-card :course="$course" :public="true" />
+                        @endforeach
+                    </div>
+                @else
+                    <div class="ig-card p-6">
+                        <p class="font-bold text-[15px]" style="color: var(--ig-ink);">No purchases yet.</p>
+                        <p class="ig-meta mt-1 text-[13.5px]">This section fills up as learners enrol in courses.</p>
+                    </div>
+                @endif
+            </section>
+        @endif
+
+        {{-- Highest rated (real visible review aggregates) --}}
+        @if (($courseCount ?? 0) > 0)
+            <section aria-label="Highest rated courses" class="py-4">
+                <div class="flex items-end justify-between mb-4">
+                    <div>
+                        <h2 class="ig-h2 text-[22px] sm:text-[26px]">Highest rated</h2>
+                        <p class="ig-meta mt-1 text-[13px]">Ranked by real reviews from enrolled learners.</p>
+                    </div>
+                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
                 </div>
+                @if (!empty($topRated))
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        @foreach ($topRated as $course)
+                            <x-learn.course-card :course="$course" :public="true" />
+                        @endforeach
+                    </div>
+                @else
+                    <div class="ig-card p-6">
+                        <p class="font-bold text-[15px]" style="color: var(--ig-ink);">No ratings yet.</p>
+                        <p class="ig-meta mt-1 text-[13.5px]">Courses appear here once enrolled learners leave a review.</p>
+                    </div>
+                @endif
             </section>
         @endif
 
@@ -97,19 +144,43 @@
             </section>
         @endif
 
+        {{-- Educators band --}}
+        <section aria-label="For educators" class="rounded-3xl p-6 sm:p-10 my-4 overflow-hidden"
+            style="background: #eff6ff; border: 1px solid #bfdbfe;">
+            <div class="grid lg:grid-cols-[1.2fr_1fr] gap-6 lg:gap-10 items-center">
+                <div class="max-w-2xl">
+                    <p class="ig-eyebrow text-[11px]">For educators & creators</p>
+                    <h2 class="ig-h2 text-[22px] sm:text-[26px] mt-1.5">Teach what you know on Crescias.</h2>
+                    <p class="ig-meta mt-2 text-[14px]">Build your own modules and lessons, upload video and learning materials, and publish when you are ready. You stay in control of every release.</p>
+                    <div class="mt-5 flex flex-wrap gap-2.5">
+                        <a href="{{ route('creator.login') }}" class="ig-btn ig-btn-primary">Login as an Educator <span aria-hidden="true">→</span></a>
+                        <a href="{{ route('educator') }}" class="ig-btn ig-btn-ghost">Become an Educator</a>
+                    </div>
+                </div>
+                <div class="relative min-w-0 overflow-hidden"
+                    style="border-radius: 18px; border: 1px solid #bfdbfe; box-shadow: var(--ig-shadow-md);">
+                    <img src="{{ asset('assets/images/pic2.jpeg') }}?v={{ filemtime(public_path('assets/images/pic2.jpeg')) }}"
+                        alt="An educator exploring virtual reality, alongside course topics like web design and video editing"
+                        width="1080" height="759"
+                        loading="lazy" decoding="async"
+                        class="block w-full h-auto">
+                </div>
+            </div>
+        </section>
+
         {{-- Organisations band --}}
         <section aria-label="For organisations" class="rounded-3xl p-6 sm:p-10 my-4"
             style="background: var(--ig-green-bg); border: 1px solid var(--ig-green-line);">
             <div class="max-w-2xl">
                 <p class="ig-eyebrow text-[11px]">For schools & learning organisations</p>
-                <h2 class="ig-h2 text-[22px] sm:text-[26px] mt-1.5">Bring your learning programmes to Innovagigs.</h2>
+                <h2 class="ig-h2 text-[22px] sm:text-[26px] mt-1.5">Bring your learning programmes to Crescias.</h2>
                 <p class="ig-meta mt-2 text-[14px]">Academies, training centres and companies can publish courses through their educators — with organisation branding on certificates to follow.</p>
                 <a href="{{ route('organisations') }}" class="ig-btn ig-btn-primary mt-5">For organisations <span aria-hidden="true">→</span></a>
             </div>
         </section>
 
         {{-- Why strip --}}
-        <section aria-label="Why Innovagigs" class="py-12 sm:py-14">
+        <section aria-label="Why Crescias" class="py-12 sm:py-14">
             <h2 class="ig-h2 text-[22px] sm:text-[26px]">Structured learning, honest progress.</h2>
             <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
                 @foreach ([

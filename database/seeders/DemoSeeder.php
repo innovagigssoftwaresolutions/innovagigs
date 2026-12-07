@@ -17,6 +17,10 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('DemoSeeder is restricted to local or testing environments.');
+        }
+
         $this->call([
             CreatorTestAccountSeeder::class,
             WebDev2TestCourseSeeder::class,

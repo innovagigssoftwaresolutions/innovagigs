@@ -53,6 +53,20 @@ test('enrolled learner can open paid lesson (200)', function () {
         ->assertOk();
 });
 
+test('enrolled learner cannot open an unpublished lesson directly', function () {
+    [$course, $lesson] = makeCourseWithLesson('authz-unpublished');
+    $lesson->update(['published' => false]);
+    $learner = User::factory()->create(['role' => 'user']);
+    Enrollment::create([
+        'user_id' => $learner->id, 'course_id' => $course->id,
+        'price_paid' => 99.99, 'purchased_at' => now(), 'active' => true,
+    ]);
+
+    $this->actingAs($learner)
+        ->get(route('learn.lesson', [$course->slug, $lesson->slug]))
+        ->assertNotFound();
+});
+
 test('enrolled learner cannot open another course lesson via slug swap (404)', function () {
     [$courseA] = makeCourseWithLesson('authz-a');
     [, $lessonB] = makeCourseWithLesson('authz-b');

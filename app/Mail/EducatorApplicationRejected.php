@@ -19,7 +19,7 @@ class EducatorApplicationRejected extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'An update on your Innovagigs educator application',
+            subject: 'An update on your Crescias educator application',
         );
     }
 

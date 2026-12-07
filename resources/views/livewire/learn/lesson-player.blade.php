@@ -14,7 +14,9 @@
     @endphp
 
     {{-- Mobile lesson bar --}}
-    <div class="lg:hidden sticky top-0 z-40 border-b" style="background: var(--ig-surface); border-color: var(--ig-line);">
+    {{-- Keep this below the app sidebar (z-20) so opening the main navigation
+         never leaves the lesson title bar floating above it. --}}
+    <div class="lg:hidden sticky top-0 z-10 border-b" style="background: var(--ig-surface); border-color: var(--ig-line);">
         <div class="flex items-center gap-2 px-3 py-2.5">
             <button type="button" @click="drawer = true" aria-label="Open course content"
                 class="ig-btn ig-btn-ghost shrink-0" style="min-height: 42px; padding: 8px 12px;">
@@ -95,32 +97,34 @@
                                                 @include('users.lessons.cells.quiz-form')
                                             </div>
                                             @php $quizInlineRendered = true; @endphp
-                                        @else
-                                            @include('users.lessons.cells.quiz-note', ['cell' => $cell])
                                         @endif
                                     @else
-                                        @includeIf('users.lessons.cells.' . $cell->type, ['cell' => $cell])
+                                        @if ($cell->type !== 'text' || trim(strip_tags($cell->content['html'] ?? '')) !== '')
+                                            @includeIf('users.lessons.cells.' . $cell->type, ['cell' => $cell])
+                                        @endif
                                     @endif
                                 @endforeach
                             </div>
-                        @else
-                            @if (is_array($lesson->content))
-                                <div class="ig-read" style="display: flex; flex-direction: column; gap: 28px;">
-                                    @foreach ($lesson->content as $block)
-                                        @includeIf('users.lessons.blocks.' . $block['type'], ['data' => $block['data']])
-                                    @endforeach
+                        @endif
+
+                        {{-- Keep legacy lesson material visible while educators
+                             gradually move content into ordered cells. --}}
+                        @if (is_array($lesson->content) && count($lesson->content))
+                            <div class="ig-read {{ $hasCells ? 'mt-7' : '' }}" style="display: flex; flex-direction: column; gap: 28px;">
+                                @foreach ($lesson->content as $block)
+                                    @includeIf('users.lessons.blocks.' . $block['type'], ['data' => $block['data']])
+                                @endforeach
+                            </div>
+                        @endif
+                        @if ($lesson->attachments)
+                            <div id="attachments-wrapper" class="mt-8">
+                                <div id="attachments-loader">
+                                    <x-preloader.skeleton :lines="2" :title="false" />
                                 </div>
-                            @endif
-                            @if ($lesson->attachments)
-                                <div id="attachments-wrapper" class="mt-8">
-                                    <div id="attachments-loader">
-                                        <x-preloader.skeleton :lines="2" :title="false" />
-                                    </div>
-                                    <div id="attachments-content" style="display: none;">
-                                        @include('users.lessons.blocks.file', ['data' => $lesson->attachments])
-                                    </div>
+                                <div id="attachments-content" style="display: none;">
+                                    @include('users.lessons.blocks.file', ['data' => $lesson->attachments])
                                 </div>
-                            @endif
+                            </div>
                         @endif
 
                         {{-- Quiz fallback (lessons without a quiz cell) --}}

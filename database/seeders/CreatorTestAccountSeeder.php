@@ -11,36 +11,46 @@ use Illuminate\Support\Facades\Hash;
 class CreatorTestAccountSeeder extends Seeder
 {
     public const EMAIL = 'creator.test@innovagigs.test';
+    public const PASSWORD = 'CresciasLocalTest!2026';
 
     public function run(): void
     {
-        $user = User::firstOrCreate(
-            ['email' => self::EMAIL],
-            [
-                'name' => 'Test Creator',
-                'password' => Hash::make('password'),
-                'role' => 'creator',
-                'email_verified_at' => now(),
-            ]
-        );
-
-        // Ensure the role even if the user already existed as a learner.
-        if ($user->role !== 'creator') {
-            $user->forceFill(['role' => 'creator'])->save();
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('CreatorTestAccountSeeder is only allowed in local or testing environments.');
         }
 
-        Creators::firstOrCreate(
-            ['email' => $user->email],
-            [
+        $user = User::where('email', self::EMAIL)->first();
+
+        if ($user && $user->role !== 'creator') {
+            throw new \RuntimeException('The reserved creator test email already belongs to a non-creator account. No account was changed.');
+        }
+
+        if (! $user) {
+            $user = User::create([
+                'name' => 'Test Creator',
+                'email' => self::EMAIL,
+                'password' => Hash::make(self::PASSWORD),
+                'role' => 'creator',
+            ]);
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        $creator = Creators::where('email', $user->email)->first();
+        if ($creator && $creator->user_id && (int) $creator->user_id !== (int) $user->id) {
+            throw new \RuntimeException('The reserved creator profile is linked to a different account. No account was changed.');
+        }
+
+        if (! $creator) {
+            Creators::create([
                 'user_id' => $user->id,
+                'email' => $user->email,
                 'name' => $user->name,
                 'phone' => '+234 801 234 5678',
-                'bio' => 'Innovagigs test educator account.',
+                'bio' => 'Crescias local video testing educator account.',
                 'balance' => 0,
-            ]
-        );
+            ]);
+        }
 
-        // Record the matching approved application for audit trail purposes.
         EducatorApplication::firstOrCreate(
             ['email' => $user->email, 'status' => EducatorApplication::STATUS_APPROVED],
             [
@@ -51,6 +61,6 @@ class CreatorTestAccountSeeder extends Seeder
             ]
         );
 
-        $this->command?->info('Test creator ready: ' . self::EMAIL . ' (demo only, never seed in production).');
+        $this->command?->info('Local test creator is ready: ' . self::EMAIL . '. Existing credentials are never reset.');
     }
 }

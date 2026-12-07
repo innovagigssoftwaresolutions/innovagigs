@@ -14,7 +14,7 @@
             <a href="{{ route('creator.dashboard') }}" class="me-5 flex items-center gap-2.5 rtl:space-x-reverse" wire:navigate>
                 <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-8 h-8 object-contain">
                 <span>
-                    <span class="block font-extrabold tracking-tight text-[16px] leading-tight" style="color: var(--ig-ink);">Innovagigs</span>
+                    <span class="block font-extrabold tracking-tight text-[16px] leading-tight" style="color: var(--ig-ink);">Crescias</span>
                     <span class="block text-[10.5px] font-extrabold tracking-[0.14em]" style="color: var(--ig-learn);">CREATOR</span>
                 </span>
             </a>
@@ -98,7 +98,7 @@
 
             <a href="{{ route('creator.dashboard') }}" class="flex items-center gap-2">
                 <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-7 h-7 object-contain">
-                <span class="font-extrabold tracking-tight text-[15px]">Innovagigs <span style="color: var(--ig-learn);">Creator</span></span>
+                <span class="font-extrabold tracking-tight text-[15px]">Crescias <span style="color: var(--ig-learn);">Creator</span></span>
             </a>
 
             <flux:spacer />
@@ -152,6 +152,9 @@
         <flux:main>
             {{ $slot }}
         </flux:main>
+
+        {{-- First-run walkthrough; skippable and restartable from the dashboard. --}}
+        @livewire('creator.tour')
 
         @fluxScripts
         @include('partials.script')

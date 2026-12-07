@@ -14,7 +14,7 @@
 @theme {
     --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Innovagigs learning identity */
+    /* Crescias learning identity */
     --color-abyss-950: #060f24;
     --color-abyss-900: #0b1f3f;
     --color-abyss-800: #123058;
@@ -210,7 +210,7 @@ select:focus[data-flux-control] {
     display: none !important;
 }
 
-/* ================= Innovagigs learning design system ================= */
+/* ================= Crescias learning design system ================= */
 
 :root {
     --ig-learn: #2563eb;
@@ -677,6 +677,168 @@ aside details > summary::-webkit-details-marker {
     font-size: 13.5px;
 }
 
+/* General-purpose lesson media and resource blocks */
+.ig-learning-media {
+    width: 100%;
+    max-width: 800px;
+    margin-inline: auto !important;
+}
+
+.ig-learning-media-title {
+    margin: 0 0 6px;
+    color: var(--ig-ink);
+    font-size: 18px;
+    line-height: 1.35;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.ig-learning-media-description {
+    margin: 0 0 12px;
+    color: var(--ig-muted);
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.ig-learning-media .ig-video-frame {
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    padding-top: 0;
+    border-radius: 12px;
+}
+
+.ig-video-frame iframe,
+.ig-video-frame video {
+    object-fit: contain;
+}
+
+.ig-audio-card {
+    padding: 14px 16px;
+    border: 1px solid var(--ig-line);
+    border-radius: 12px;
+    background: var(--ig-surface);
+}
+
+.ig-audio-player {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+}
+
+.ig-resource-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 800px;
+    min-width: 0;
+    margin-inline: auto;
+    padding: 16px;
+    border: 1px solid var(--ig-line);
+    border-radius: 12px;
+    background: var(--ig-surface);
+}
+
+.ig-resource-title,
+.ig-resource-description,
+.ig-resource-host {
+    overflow-wrap: anywhere;
+}
+
+.ig-resource-title {
+    margin: 0;
+    color: var(--ig-ink);
+    font-size: 15px;
+    line-height: 1.4;
+    font-weight: 700;
+}
+
+.ig-resource-description {
+    margin: 4px 0 0;
+    color: var(--ig-muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.ig-resource-host {
+    display: block;
+    margin-top: 6px;
+    color: var(--ig-muted);
+    font-size: 11px;
+}
+
+.ig-resource-action {
+    min-height: 42px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.ig-editor-tool {
+    display: inline-flex;
+    min-width: 36px;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 9px;
+    border: 1px solid var(--ig-line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ig-ink);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.ig-editor-tool:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+
+.ig-rich-editor {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ig-rich-editor:empty::before {
+    content: attr(data-placeholder);
+    color: var(--ig-muted);
+    opacity: .7;
+    pointer-events: none;
+}
+
+.ig-rich-editor p,
+.ig-rich-editor h2,
+.ig-rich-editor h3,
+.ig-rich-editor ul,
+.ig-rich-editor ol {
+    margin: 0 0 .65em;
+}
+
+.ig-rich-editor ul,
+.ig-rich-editor ol {
+    padding-left: 1.5em;
+}
+
+.ig-rich-editor ul {
+    list-style: disc;
+}
+
+.ig-rich-editor ol {
+    list-style: decimal;
+}
+
+.ig-rich-editor h2 {
+    font-size: 1.25em;
+    font-weight: 750;
+}
+
+.ig-rich-editor h3 {
+    font-size: 1.1em;
+    font-weight: 700;
+}
+
 /* Code cells scroll instead of breaking layout */
 .ig-code-scroll pre {
     overflow-x: auto;
@@ -794,6 +956,15 @@ button:focus-visible {
     margin-inline: auto;
 }
 
+@media (max-width: 1023px) {
+    /* Avoid viewport-width breakout math on mobile/tablet: 100vw includes the
+       scrollbar on some browsers and can create a small horizontal scroll. */
+    .ig-lesson-shell {
+        margin-inline: 0;
+        padding-inline: 0;
+    }
+}
+
 @media (min-width: 1560px) {
     .ig-lesson-inner {
         max-width: 1520px;
@@ -866,6 +1037,11 @@ button:focus-visible {
     min-height: 48px;
 }
 
+.quiz-container label span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 /* Responsive lesson typography: smaller on phones, comfortable on desktop */
 @media (max-width: 640px) {
     .ig-read .lesson-cell-text {
@@ -880,6 +1056,23 @@ button:focus-visible {
     .quiz-container {
         padding: 16px !important;
     }
+
+    .ig-resource-card {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .ig-resource-action {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .ig-audio-card {
+        padding: 12px;
+    }
+
 }
 
 @media (min-width: 641px) {

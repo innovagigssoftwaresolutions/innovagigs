@@ -12,7 +12,13 @@
                 <h1 class="ig-display text-[22px] sm:text-[26px]">{{ $greeting }}, {{ $firstName }}.</h1>
                 <p class="ig-meta mt-1 text-[13px]">Manage your courses, content and creator activity.</p>
             </div>
-            <a href="{{ route('creator.courses.create') }}" class="ig-btn ig-btn-primary" style="min-height: 42px; font-size: 13.5px;">+ Create Course</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" x-on:click="$dispatch('start-creator-tour')"
+                    class="ig-btn ig-btn-ghost" style="min-height: 42px; font-size: 13.5px;">
+                    Take the tour
+                </button>
+                <a href="{{ route('creator.courses.create') }}" class="ig-btn ig-btn-primary" style="min-height: 42px; font-size: 13.5px;">+ Create Course</a>
+            </div>
         </header>
 
         {{-- Stats (compact SaaS scale — values abbreviated, exact in title) --}}
@@ -143,6 +149,11 @@
                     <p class="font-bold text-[14px]">Creator Guide</p>
                     <p class="ig-meta mt-1 text-[12.5px]">How to build a great course.</p>
                 </a>
+                <button type="button" x-on:click="$dispatch('start-creator-tour')"
+                    class="ig-card ig-card-hover p-4 block text-left">
+                    <p class="font-bold text-[14px]">Replay the tour</p>
+                    <p class="ig-meta mt-1 text-[12.5px]">Walk through the course-building steps again.</p>
+                </button>
             </div>
         </section>
     </div>

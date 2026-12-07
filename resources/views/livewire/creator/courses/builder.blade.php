@@ -81,7 +81,7 @@
         <div class="ig-card p-4 mb-3 flex flex-wrap gap-2 items-end">
             <div class="flex-1 min-w-[220px]">
                 <label class="block text-[13px] font-bold mb-1">{{ $editingModuleId ? 'Edit module' : 'Module title' }}</label>
-                <input type="text" wire:model="moduleTitle" wire:keydown.enter="saveModule" placeholder="HTML Fundamentals"
+                    <input type="text" wire:model="moduleTitle" wire:keydown.enter="saveModule" placeholder="Everyday French"
                     class="w-full rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);">
                 @error('moduleTitle') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
             </div>
@@ -127,7 +127,9 @@
                         @foreach($module->lessons as $j => $lesson)
                             <div class="rounded-lg px-3 py-2.5 flex flex-wrap items-center gap-2" style="background: #f8fafc; border: 1px solid var(--ig-line);">
                                 <div class="flex-1 min-w-[180px]">
-                                    <p class="font-bold text-[13.5px]">Lesson {{ $j + 1 }} · {{ $lesson->title }}</p>
+                                    <p class="font-bold text-[13.5px]">Lesson {{ $j + 1 }} · {{ $lesson->title }}
+                                        @unless($lesson->published)<span class="ig-chip ml-1">Draft</span>@endunless
+                                    </p>
                                     <p class="text-[12px]" style="color: var(--ig-muted);">{{ $lesson->cells->count() }} content {{ Str::plural('block', $lesson->cells->count()) }}</p>
                                 </div>
                                 <a href="{{ route('teach.lesson', [$course->slug, $lesson->slug]) }}" class="ig-btn ig-btn-primary" style="font-size: 12px; min-height: 30px; padding: 3px 12px;">{{ $lesson->cells->isNotEmpty() ? 'Edit Content' : 'Add Content' }}</a>
@@ -144,13 +146,19 @@
 
                         @if($lessonModuleId === $module->id)
                             <div class="rounded-lg px-3 py-2.5 flex flex-wrap gap-2 items-end" style="background:#eff6ff; border: 1px solid #bfdbfe;">
-                                <div class="flex-1 min-w-[200px]">
-                                    <label class="block text-[12.5px] font-bold mb-1">{{ $editingLessonId ? 'Rename lesson' : 'Lesson title' }}</label>
-                                    <input type="text" wire:model="lessonTitle" wire:keydown.enter="saveLesson" placeholder="HTML Elements and Forms"
-                                        class="w-full rounded-lg border px-3 py-2 text-[13.5px] bg-white" style="border-color: var(--ig-line);">
-                                    @error('lessonTitle') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
-                                </div>
-                                <button wire:click="saveLesson" wire:loading.attr="disabled" wire:target="saveLesson" class="ig-btn ig-btn-primary" style="font-size: 12.5px; min-height: 36px;">
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-[12.5px] font-bold mb-1">{{ $editingLessonId ? 'Rename lesson' : 'Lesson title' }}</label>
+                            <input type="text" wire:model="lessonTitle" wire:keydown.enter="saveLesson" placeholder="Ordering a meal at a restaurant"
+                                class="w-full rounded-lg border px-3 py-2 text-[13.5px] bg-white" style="border-color: var(--ig-line);">
+                            @error('lessonTitle') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+                        </div>
+                        @unless($editingLessonId)
+                            <label class="flex items-start gap-2 w-full text-[12.5px] cursor-pointer" style="color:var(--ig-ink);">
+                                <input type="checkbox" wire:model="lessonStarterTemplate" class="mt-0.5 accent-blue-600">
+                                <span><strong>Start with a suggested sequence</strong><br><span class="ig-meta">Video → Notes → Quiz → Resources. You can skip, edit, reorder, or remove any part. The lesson stays unpublished until you’re ready.</span></span>
+                            </label>
+                        @endunless
+                        <button wire:click="saveLesson" wire:loading.attr="disabled" wire:target="saveLesson" class="ig-btn ig-btn-primary" style="font-size: 12.5px; min-height: 36px;">
                                     <span wire:loading.remove wire:target="saveLesson">{{ $editingLessonId ? 'Save' : 'Create Lesson' }}</span><span wire:loading wire:target="saveLesson">Saving…</span>
                                 </button>
                                 <button wire:click="cancelLessonForm" class="ig-btn ig-btn-ghost" style="font-size: 12.5px; min-height: 36px;">Cancel</button>
@@ -170,7 +178,7 @@
     <section class="ig-card p-5 sm:p-6" aria-label="Course readiness">
         <h2 class="ig-h2 text-[17px]">Course readiness</h2>
         <ul class="mt-3 space-y-1.5 text-[13.5px]">
-            @foreach([['title','Course title'],['image','Course image'],['description','Description'],['module','At least one module'],['lesson','At least one lesson'],['content','Lesson content']] as [$key,$label])
+        @foreach([['title','Course title'],['description','Description'],['module','At least one module'],['lesson','At least one lesson'],['content','Lesson content']] as [$key,$label])
                 <li class="flex items-center gap-2">
                     <span class="w-5 h-5 rounded-full flex items-center justify-center text-[12px] font-extrabold"
                         style="{{ $checklist[$key] ? 'background:#dcfce7; color:#15803d;' : 'background:#f1f5f9; color: var(--ig-muted);' }}">

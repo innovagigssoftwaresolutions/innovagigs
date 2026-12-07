@@ -6,9 +6,9 @@
 @if ($url)
     <figure style="margin: 0;">
         <img src="{{ $url }}" alt="{{ $alt }}" loading="lazy"
-            style="width: 100%; height: auto; border-radius: 16px; border: 1px solid rgba(128,128,128,0.15);">
+            style="display:block; width: 100%; max-width: 100%; height: auto; border-radius: 12px;">
         @if ($caption)
-            <figcaption style="text-align: center; font-size: 14px; opacity: 0.6; margin-top: 10px;">
+            <figcaption class="ig-learning-media-description" style="text-align: center; margin: 8px 0 0;">
                 {{ $caption }}
             </figcaption>
         @endif

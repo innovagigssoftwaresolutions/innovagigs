@@ -1,6 +1,6 @@
 <p>Hello {{ $adminName }},</p>
 
-<p>An administrator account has been created for you on <strong>Innovagigs</strong>.</p>
+<p>An administrator account has been created for you on <strong>Crescias</strong>.</p>
 
 <p><strong>Admin login URL:</strong> <a href="{{ $loginUrl }}">{{ $loginUrl }}</a><br>
 <strong>Email:</strong> {{ $adminEmail }}</p>
@@ -16,4 +16,4 @@
 
 <p>If you did not expect this account, please contact the primary administrator.</p>
 
-<p>— The Innovagigs Team</p>
+<p>— The Crescias Team</p>

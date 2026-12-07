@@ -11,9 +11,12 @@
 @endphp
 <div class="quiz-container border rounded-2xl p-4 sm:p-6 space-y-5">
     <div class="flex items-baseline justify-between gap-3">
-        <h3 class="font-extrabold text-[17px]" style="color: var(--ig-ink);">Knowledge check</h3>
+        <h3 class="font-extrabold text-[17px]" style="color: var(--ig-ink);">{{ $quiz->title ?: 'Knowledge check' }}</h3>
         <span class="ig-meta text-[12.5px] tabular-nums shrink-0">{{ $answeredCount }} / {{ $totalQuestions }}</span>
     </div>
+    @if (filled($quiz->meta['description'] ?? null))
+        <p class="ig-meta text-[14px] leading-relaxed -mt-3">{{ $quiz->meta['description'] }}</p>
+    @endif
     <div style="max-width: 200px; margin-top: -12px;">
         <x-learn.progress-bar :value="$quizPercent" label="Quiz progress" />
     </div>
@@ -25,6 +28,11 @@
             <p class="font-semibold text-[15px] leading-snug" style="color: var(--ig-ink);">
                 {{ $question->text }}
             </p>
+            @if ($errors->has("responses.{$question->id}"))
+                <p class="text-[13px] font-semibold" role="alert" style="color:#dc2626;">
+                    {{ $errors->first("responses.{$question->id}") }}
+                </p>
+            @endif
             <div class="space-y-2">
                 @foreach ($question->answers as $answer)
                     @php
@@ -74,8 +82,7 @@
                     </label>
                 @endforeach
 
-                {{-- ✅ SHOW CORRECT ANSWER ONCE --}}
-                @if ($quizSubmitted && !$quizPassed && $showCorrectAnswers)
+                @if ($quizSubmitted)
                     <div class="mt-2 flex items-center gap-2 text-sm" style="color:rgb(32, 168, 32) ;">
                         <span class="text-lg">✅</span>
                         <span>
@@ -93,11 +100,11 @@
         <div class="border-t pt-4 space-y-2" style="border-color: var(--ig-line);">
             @if ($quizPassed)
                 <p class="font-bold text-[15px]" style="color: var(--ig-green-ink);">
-                    ✔ {{ $quizScore }}% — passed. Continue when ready.
+                    ✔ {{ $quizScore }}% — you passed. Continue when ready.
                 </p>
             @else
                 <p class="font-bold text-[15px] flex flex-wrap items-center gap-3" style="color: var(--ig-danger);">
-                    <span>✖ {{ $quizScore }}% — try again.</span>
+                    <span>✖ {{ $quizScore }}% — review the answers and try again.</span>
                     <button type="button" wire:click="resetQuiz"
                         class="ig-btn ig-btn-ghost" style="min-height: 42px; padding: 8px 18px; font-size: 13.5px;">
                         Retry

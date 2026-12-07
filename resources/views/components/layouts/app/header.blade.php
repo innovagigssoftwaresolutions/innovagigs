@@ -28,7 +28,7 @@
             <flux:separator vertical variant="subtle" class="my-2" />
 
             <flux:dropdown class="max-lg:hidden">
-                <flux:navbar.item icon:trailing="chevron-down">Get A New Course</flux:navbar.item>
+                <flux:navbar.item icon:trailing="chevron-down">Explore courses</flux:navbar.item>
                 @php
                 $courses = \Illuminate\Support\Facades\Cache::remember('nav:courses', 3600, fn () => \App\Models\Course::visible()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'slug']));
                 @endphp
@@ -97,12 +97,12 @@
                 :current="request()->routeIs('courses')">Explore</flux:sidebar.item>
             <flux:sidebar.item icon="document-text" href="{{ route('get-certificates') }}" :current="request()->routeIs('get-certificates')">Certificates</flux:sidebar.item>
 
-            <flux:sidebar.group expandable heading="Get A New Course" class="grid">
+            <flux:sidebar.group expandable heading="Explore courses" class="grid">
                 @php
                 $courses = \Illuminate\Support\Facades\Cache::remember('nav:courses', 3600, fn () => \App\Models\Course::visible()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'slug']));
                 @endphp
                 @foreach ($courses as $course)
-                <flux:sidebar.item href="{{ route('my-course', $course->slug) }}">{{ $course->name }}
+                <flux:sidebar.item href="{{ route('course.show', $course->slug) }}">{{ $course->name }}
                 </flux:sidebar.item>
                 @endforeach
                 <hr>

@@ -45,4 +45,14 @@ class Lesson extends Model
     {
         return $this->hasOne(Quiz::class);
     }
+
+    /**
+     * Quizzes attached to this lesson. The legacy quizzes.lesson_id relation
+     * remains available for compatibility; the pivot supports reusing an
+     * existing quiz without moving it away from its original lesson.
+     */
+    public function quizzes()
+    {
+        return $this->belongsToMany(Quiz::class)->withTimestamps();
+    }
 }

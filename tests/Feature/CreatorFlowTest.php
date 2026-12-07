@@ -1,10 +1,12 @@
 <?php
 
 use App\Livewire\Creator\Auth\CreatorLogin;
+use App\Livewire\Creator\Courses\CreateCourse;
 use App\Livewire\Creator\Courses\CourseBuilder;
 use App\Livewire\Creator\Profile;
 use App\Livewire\Creator\Security;
 use App\Livewire\Educator\ApplicationForm;
+use App\Livewire\Learn\LessonPlayer;
 use App\Livewire\Teach\LessonBuilder;
 use App\Mail\EducatorApplicationApproved;
 use App\Mail\EducatorApplicationReceived;
@@ -12,8 +14,11 @@ use App\Mail\EducatorApplicationRejected;
 use App\Models\Course;
 use App\Models\Creators;
 use App\Models\EducatorApplication;
+use App\Models\Answer;
+use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\User;
+use App\Support\LessonHtml;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -257,6 +262,41 @@ test('creator can build module and lesson through the builder', function () {
     expect($module->lessons()->where('title', 'HTML Elements and Forms')->exists())->toBeTrue();
 });
 
+test('creator can create a general course without a thumbnail', function () {
+    $creator = makeCreator('general-course.edu@example.com');
+
+    Livewire::actingAs($creator)->test(CreateCourse::class)
+        ->set('name', 'Everyday French')
+        ->set('shortDescription', 'Build confidence in daily conversations.')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect();
+
+    $course = Course::where('name', 'Everyday French')->firstOrFail();
+    expect((bool) $course->published)->toBeFalse()
+        ->and($course->thumbnail)->toBeNull()
+        ->and($course->slug)->toBe('everyday-french');
+});
+
+test('optional lesson starter creates ordered blocks and keeps the lesson unpublished', function () {
+    $creator = makeCreator('starter.edu@example.com');
+    $profile = Creators::where('email', 'starter.edu@example.com')->first();
+    $course = Course::create(['creator_id' => $profile->id, 'name' => 'Course', 'slug' => 'starter-course']);
+    $module = $course->modules()->create(['title' => 'Module', 'slug' => 'starter-module', 'order' => 1]);
+
+    Livewire::actingAs($creator)->test(CourseBuilder::class, ['course' => $course])
+        ->call('startAddLesson', $module->id)
+        ->set('lessonTitle', 'Ordering a meal')
+        ->set('lessonStarterTemplate', true)
+        ->call('saveLesson')
+        ->assertHasNoErrors();
+
+    $lesson = $module->lessons()->firstOrFail();
+    expect((bool) $lesson->published)->toBeFalse()
+        ->and($lesson->cells()->orderBy('sort_order')->pluck('type')->all())
+        ->toBe(['video', 'text', 'quiz', 'link']);
+});
+
 test('every cell type can be created, edited, reordered and deleted', function () {
     Storage::fake('public');
 
@@ -268,6 +308,12 @@ test('every cell type can be created, edited, reordered and deleted', function (
         'title' => 'L1', 'slug' => 'l1-cells', 'content_type' => 'text', 'order' => 1, 'published' => true,
     ]);
     $quiz = Quiz::create(['lesson_id' => $lesson->id, 'title' => 'L1 Quiz']);
+    $lesson->quizzes()->attach($quiz->id);
+    $question = $quiz->questions()->create(['text' => 'Question?', 'points' => 1, 'order' => 1]);
+    $question->answers()->createMany([
+        ['text' => 'Correct', 'is_correct' => true, 'order' => 1],
+        ['text' => 'Incorrect', 'is_correct' => false, 'order' => 2],
+    ]);
 
     $params = ['courseSlug' => $course->slug, 'lessonSlug' => $lesson->slug];
 
@@ -283,28 +329,38 @@ test('every cell type can be created, edited, reordered and deleted', function (
     Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
         ->call('startAdd', 'video')
         ->set('form.url', 'https://www.youtube.com/watch?v=UB1O30fR-EE')
+        ->set('form.title', 'Conversation practice')
+        ->set('form.description', 'Watch and repeat the phrases.')
         ->call('save')
         ->assertHasNoErrors();
     $video = $lesson->cells()->where('type', 'video')->first();
     expect($video)->not->toBeNull();
-    expect($video->content['embed_url'] ?? '')->toContain('youtube');
+    expect($video->content['embed_url'] ?? '')->toContain('youtube')
+        ->and($video->content['title'])->toBe('Conversation practice')
+        ->and($video->content['description'])->toBe('Watch and repeat the phrases.');
 
     // Image upload
     Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
         ->call('startAdd', 'image')
         ->set('imageUpload', UploadedFile::fake()->image('cover.jpg'))
         ->set('form.caption', 'A caption')
+        ->set('form.alt', 'A diagram showing a conversation')
         ->call('save')
         ->assertHasNoErrors();
-    expect($lesson->cells()->where('type', 'image')->exists())->toBeTrue();
+    expect($lesson->cells()->where('type', 'image')->first()->content['alt'])->toBe('A diagram showing a conversation');
 
     // File upload
     Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
         ->call('startAdd', 'file')
         ->set('fileUpload', UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'))
+        ->set('form.display_name', 'French practice notes')
+        ->set('form.caption', 'A printable practice sheet.')
         ->call('save')
         ->assertHasNoErrors();
-    expect($lesson->cells()->where('type', 'file')->exists())->toBeTrue();
+    $uploadedFile = $lesson->cells()->where('type', 'file')->first();
+    expect($uploadedFile->content['display_name'])->toBe('French practice notes')
+        ->and($uploadedFile->content['original_name'])->toBe('notes.pdf')
+        ->and($uploadedFile->content['caption'])->toBe('A printable practice sheet.');
 
     // Code
     Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
@@ -350,12 +406,198 @@ test('every cell type can be created, edited, reordered and deleted', function (
     expect($lesson->cells()->count())->toBe(5);
 });
 
+test('educator can create, edit, reorder and attach a multiple-choice quiz', function () {
+    $creator = makeCreator('quiz-builder.edu@example.com');
+    $profile = Creators::where('email', 'quiz-builder.edu@example.com')->first();
+    $course = Course::create(['creator_id' => $profile->id, 'name' => 'Course', 'slug' => 'quiz-builder-course']);
+    $module = $course->modules()->create(['title' => 'Module', 'slug' => 'quiz-builder-module', 'order' => 1]);
+    $lesson = $module->lessons()->create([
+        'title' => 'Lesson', 'slug' => 'quiz-builder-lesson', 'content_type' => 'text', 'order' => 1,
+    ]);
+    $otherLesson = $module->lessons()->create([
+        'title' => 'Other lesson', 'slug' => 'quiz-builder-other', 'content_type' => 'text', 'order' => 2,
+    ]);
+    $params = ['courseSlug' => $course->slug, 'lessonSlug' => $lesson->slug];
+    $questionData = [
+        [
+            'id' => null, 'text' => 'Which greeting is formal?', 'points' => 1, 'correct_index' => 1,
+            'answers' => [
+                ['id' => null, 'text' => 'Salut'],
+                ['id' => null, 'text' => 'Bonjour'],
+            ],
+        ],
+        [
+            'id' => null, 'text' => 'How do you say thank you?', 'points' => 1, 'correct_index' => 0,
+            'answers' => [
+                ['id' => null, 'text' => 'Merci'],
+                ['id' => null, 'text' => 'Pardon'],
+            ],
+        ],
+    ];
+
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startAdd', 'quiz')
+        ->set('quizTitle', 'French greetings')
+        ->set('quizDescription', 'Check your understanding.')
+        ->set('quizQuestions', $questionData)
+        ->call('moveQuizQuestionUp', 1)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDontSee('Time limit')
+        ->assertDontSee('Attempts allowed');
+
+    $quiz = $lesson->quizzes()->with('questions.answers')->firstOrFail();
+    expect($quiz->title)->toBe('French greetings')
+        ->and($quiz->meta['description'])->toBe('Check your understanding.')
+        ->and($quiz->questions)->toHaveCount(2)
+        ->and($quiz->questions->first()->text)->toBe('How do you say thank you?')
+        ->and($quiz->questions->first()->answers->firstWhere('is_correct', true)?->text)->toBe('Merci');
+
+    $quizCell = $lesson->cells()->where('type', 'quiz')->firstOrFail();
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startEdit', $quizCell->id)
+        ->set('quizTitle', 'French greeting practice')
+        ->set('quizQuestions.0.text', 'Updated question')
+        ->call('removeQuizQuestion', 1)
+        ->call('save')
+        ->assertHasNoErrors();
+    expect($quiz->fresh()->title)->toBe('French greeting practice')
+        ->and($quiz->questions()->orderBy('order')->first()->text)->toBe('Updated question')
+        ->and($quiz->questions()->count())->toBe(1);
+
+    $otherQuiz = Quiz::create(['lesson_id' => $otherLesson->id, 'title' => 'Shared quiz']);
+    $otherLesson->quizzes()->attach($otherQuiz->id);
+    $otherQuestion = $otherQuiz->questions()->create(['text' => 'Shared question?', 'order' => 1]);
+    $otherQuestion->answers()->createMany([
+        ['text' => 'Yes', 'is_correct' => true, 'order' => 1],
+        ['text' => 'No', 'is_correct' => false, 'order' => 2],
+    ]);
+
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startAdd', 'quiz')
+        ->set('quizIdToAttach', $otherQuiz->id)
+        ->call('loadExistingQuiz', $otherQuiz->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($lesson->quizzes()->whereKey($otherQuiz->id)->exists())->toBeTrue()
+        ->and($otherLesson->quizzes()->whereKey($otherQuiz->id)->exists())->toBeTrue();
+
+    $currentQuizCell = $lesson->cells()->where('type', 'quiz')->firstOrFail();
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startEdit', $currentQuizCell->id)
+        ->call('removeQuizFromLesson')
+        ->assertHasNoErrors();
+
+    expect($lesson->quizzes()->whereKey($otherQuiz->id)->exists())->toBeFalse()
+        ->and($lesson->cells()->where('type', 'quiz')->exists())->toBeFalse()
+        ->and($otherLesson->quizzes()->whereKey($otherQuiz->id)->exists())->toBeTrue();
+});
+
+test('learner can submit a quiz and receives persisted answer feedback', function () {
+    $creator = makeCreator('quiz-student.edu@example.com');
+    $profile = Creators::where('email', 'quiz-student.edu@example.com')->first();
+    $course = Course::create(['creator_id' => $profile->id, 'name' => 'Course', 'slug' => 'quiz-student-course', 'published' => true]);
+    $module = $course->modules()->create(['title' => 'Module', 'slug' => 'quiz-student-module', 'order' => 1, 'published' => true]);
+    $lesson = $module->lessons()->create([
+        'title' => 'Lesson', 'slug' => 'quiz-student-lesson', 'content_type' => 'text', 'order' => 1, 'published' => true,
+    ]);
+    $quiz = Quiz::create(['lesson_id' => $lesson->id, 'title' => 'Quick check']);
+    $lesson->quizzes()->attach($quiz->id);
+    $question = $quiz->questions()->create(['text' => 'Pick the right answer', 'order' => 1]);
+    $correct = $question->answers()->create(['text' => 'Correct', 'is_correct' => true, 'order' => 1]);
+    $question->answers()->create(['text' => 'Incorrect', 'is_correct' => false, 'order' => 2]);
+    $lesson->cells()->create([
+        'type' => 'quiz', 'content' => ['quiz_id' => $quiz->id, 'title' => $quiz->title], 'sort_order' => 1,
+    ]);
+    $learner = User::factory()->create(['role' => 'user']);
+    \App\Models\Enrollment::create([
+        'user_id' => $learner->id, 'course_id' => $course->id, 'price_paid' => 0,
+        'purchased_at' => now(), 'active' => true,
+    ]);
+
+    $learnerLesson = Livewire::actingAs($learner)->test(LessonPlayer::class, ['course' => $course, 'lesson' => $lesson])
+        ->call('submitQuiz')
+        ->assertHasErrors("responses.{$question->id}");
+
+    $learnerLesson
+        ->set("responses.{$question->id}", $correct->id)
+        ->call('submitQuiz')
+        ->assertHasNoErrors()
+        ->assertSet('quizPassed', true)
+        ->assertSet('quizScore', 100)
+        ->assertSee('Correct answer:')
+        ->assertSee('100% — you passed.');
+
+    expect($quiz->attempts()->count())->toBe(1)
+        ->and($quiz->attempts()->first()->answers()->count())->toBe(1);
+});
+
+test('rich text is sanitized while retaining common editor formatting', function () {
+    $html = LessonHtml::clean('<h2>Heading</h2><p><b>Bold</b> and <i>italic</i> <a href="javascript:alert(1)">unsafe</a></p><ul><li>Point</li></ul>');
+
+    expect($html)->toContain('<h2>Heading</h2>')
+        ->and($html)->toContain('<strong>Bold</strong>')
+        ->and($html)->toContain('<em>italic</em>')
+        ->and($html)->toContain('href="#blocked"')
+        ->and($html)->toContain('<ul><li>Point</li></ul>')
+        ->and($html)->not->toContain('javascript:');
+});
+
+test('educator can add audio and titled external resources with safe URLs', function () {
+    Storage::fake('public');
+    $creator = makeCreator('resources.edu@example.com');
+    $profile = Creators::where('email', 'resources.edu@example.com')->first();
+    $course = Course::create(['creator_id' => $profile->id, 'name' => 'Course', 'slug' => 'resources-course']);
+    $module = $course->modules()->create(['title' => 'Module', 'slug' => 'resources-module', 'order' => 1]);
+    $lesson = $module->lessons()->create([
+        'title' => 'Lesson', 'slug' => 'resources-lesson', 'content_type' => 'text', 'order' => 1,
+    ]);
+    $params = ['courseSlug' => $course->slug, 'lessonSlug' => $lesson->slug];
+
+    $audioComponent = Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startAdd', 'audio');
+    $audioComponent
+        ->set('fileUpload', UploadedFile::fake()->create('pronunciation.mp3', 40, 'audio/mpeg'))
+        ->set('form.title', 'Pronunciation practice')
+        ->set('form.description', 'Listen and repeat.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $audio = $lesson->cells()->where('type', 'audio')->firstOrFail();
+    expect($audio->content['original_name'])->toBe('pronunciation.mp3')
+        ->and(Storage::disk('public')->exists($audio->content['path']))->toBeTrue();
+
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startAdd', 'link')
+        ->set('form.title', 'French pronunciation guide')
+        ->set('form.url', 'https://example.com/french')
+        ->set('form.description', 'Extra listening practice.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $link = $lesson->cells()->where('type', 'link')->firstOrFail();
+    expect($link->content['title'])->toBe('French pronunciation guide');
+    $linkHtml = view('users.lessons.cells.link', ['cell' => $link])->render();
+    expect($linkHtml)->toContain('French pronunciation guide')
+        ->and($linkHtml)->toContain('target="_blank"')
+        ->and($linkHtml)->toContain('rel="noopener noreferrer"')
+        ->and($linkHtml)->not->toContain('https://example.com/french</');
+
+    Livewire::actingAs($creator)->test(LessonBuilder::class, $params)
+        ->call('startAdd', 'link')
+        ->set('form.title', 'Unsafe link')
+        ->set('form.url', 'javascript:alert(1)')
+        ->call('save')
+        ->assertHasErrors('form.url');
+});
+
 test('published course becomes visible on the public marketplace', function () {
     $creator = makeCreator('publish.edu@example.com');
     $profile = Creators::where('email', 'publish.edu@example.com')->first();
     $course = Course::create([
         'creator_id' => $profile->id, 'name' => 'Publish Me', 'slug' => 'publish-me-course',
-        'description' => 'A full description.', 'thumbnail' => 'https://example.com/img.jpg',
+        'description' => 'A full description.',
         'published' => false,
     ]);
     $module = $course->modules()->create(['title' => 'M1', 'slug' => 'm1-pub', 'order' => 1, 'published' => true]);

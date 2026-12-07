@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'bunny_stream' => [
+        'library_id' => env('BUNNY_STREAM_LIBRARY_ID'),
+        'api_key' => env('BUNNY_STREAM_API_KEY'),
+        'read_only_api_key' => env('BUNNY_STREAM_READ_ONLY_API_KEY'),
+        'cdn_hostname' => env('BUNNY_STREAM_CDN_HOSTNAME'),
+        // Separate from the Stream API keys; only needed if Embed View Token
+        // Authentication is enabled for this library.
+        'embed_token_key' => env('BUNNY_STREAM_EMBED_TOKEN_KEY'),
+    ],
+
 ];

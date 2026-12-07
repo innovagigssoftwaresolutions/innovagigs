@@ -5,6 +5,7 @@ namespace App\Livewire\Users\Courses;
 use App\Models\Course;
 use Livewire\Component;
 use App\Models\LessonProgress;
+use Illuminate\Support\Facades\Gate;
 
 class CourseDetails extends Component
 {
@@ -18,6 +19,17 @@ class CourseDetails extends Component
     public int $progressPercent = 0;
     public ?string $resumeLessonSlug = null;
     public ?string $resumeLessonTitle = null;
+
+    public function hydrate(): void
+    {
+        if (! $this->course->published) {
+            abort_unless(
+                (bool) ($this->course->meta['development_only'] ?? false),
+                404
+            );
+            Gate::authorize('learn-course', $this->course);
+        }
+    }
 
     public function mount(string $slug)
     {
@@ -33,11 +45,18 @@ class CourseDetails extends Component
                 $q->where('published', true)
                     ->orderBy('order');
             },
-            'modules.lessons.quiz:id,lesson_id,title,passing_score',
+            'modules.lessons.quizzes',
         ])
             ->where('slug', $slug)
-            ->where('published', true)
             ->firstOrFail();
+
+        if (! $this->course->published) {
+            abort_unless(
+                (bool) ($this->course->meta['development_only'] ?? false),
+                404
+            );
+            Gate::authorize('learn-course', $this->course);
+        }
 
         $lessonIds = $this->course->modules->pluck('lessons')->flatten()->pluck('id');
 

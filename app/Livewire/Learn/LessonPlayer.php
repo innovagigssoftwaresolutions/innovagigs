@@ -2,17 +2,17 @@
 
 namespace App\Livewire\Learn;
 
-use App\Models\Quiz;
-use App\Models\Answer;
 use App\Models\Course;
-use App\Models\Lesson;
-use Livewire\Component;
 use App\Models\Enrollment;
-use App\Models\UserAnswer;
-use App\Models\UserProgress;
+use App\Models\Lesson;
 use App\Models\LessonProgress;
+use App\Models\Quiz;
+use App\Models\UserProgress;
 use App\Models\UserQuizAttempt;
+use App\Support\Entitlement;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
 
 
 class LessonPlayer extends Component
@@ -58,6 +58,12 @@ class LessonPlayer extends Component
                 && (int) $this->lesson->module->course_id === (int) $this->course->id,
             404
         );
+
+        $this->authorizePublishedLesson();
+
+        if ($this->quiz && ! $this->lesson->quizzes()->whereKey($this->quiz->id)->exists()) {
+            abort(404);
+        }
     }
 
     public function mount(Course $course, Lesson $lesson)
@@ -69,7 +75,7 @@ class LessonPlayer extends Component
             $this->lesson->content = json_decode($this->lesson->content, true);
         }
 
-        $this->lesson->loadMissing('cells');
+        $this->lesson->loadMissing(['cells', 'quizzes']);
 
         $this->authorizeAccess();
         $this->loadStructure();
@@ -90,13 +96,41 @@ class LessonPlayer extends Component
                 && (int) $this->lesson->module->course_id === (int) $this->course->id,
             404
         );
+
+        $this->authorizePublishedLesson();
+    }
+
+    protected function authorizePublishedLesson(): void
+    {
+        $user = Auth::user();
+        $isOwnerOrAdmin = $user && (
+            $user->isAdmin()
+            || Entitlement::isCourseOwner($user, $this->course)
+        );
+
+        if (! $isOwnerOrAdmin && (
+            ! $this->lesson->published
+            || ! $this->lesson->module?->published
+        )) {
+            abort(404);
+        }
     }
 
     protected function loadStructure()
     {
         // Column-limited: sidebar only needs identifiers/titles/order.
+        $isOwnerOrAdmin = Auth::user() && (
+            Auth::user()->isAdmin()
+            || Entitlement::isCourseOwner(Auth::user(), $this->course)
+        );
+
         $this->modules = $this->course->modules()
-            ->with(['lessons' => fn($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->orderBy('order')])
+            ->when(! $isOwnerOrAdmin, fn ($q) => $q->where('published', true))
+            ->with(['lessons' => function ($q) use ($isOwnerOrAdmin) {
+                $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')
+                    ->when(! $isOwnerOrAdmin, fn ($query) => $query->where('published', true))
+                    ->orderBy('order');
+            }])
             ->select('id', 'course_id', 'title', 'slug', 'order', 'published')
             ->orderBy('order')
             ->get();
@@ -144,11 +178,21 @@ class LessonPlayer extends Component
 
     protected function loadQuiz()
     {
-        $this->quiz = $this->lesson->quiz()
-            ->with('questions.answers')
-            ->first();
+        $cellQuizId = $this->lesson->cells
+            ->firstWhere('type', 'quiz')?->content['quiz_id'] ?? null;
+
+        $quizQuery = $this->lesson->quizzes()->with('questions.answers');
+        if ($cellQuizId) {
+            $quizQuery->where('quizzes.id', $cellQuizId);
+        }
+
+        $this->quiz = $quizQuery->first();
 
         if (!$this->quiz) return;
+        if ($this->quiz->questions->isEmpty()) {
+            $this->quiz = null;
+            return;
+        }
 
         $attemptsCount = UserQuizAttempt::where('user_id', Auth::id())
             ->where('quiz_id', $this->quiz->id)
@@ -180,9 +224,22 @@ class LessonPlayer extends Component
     {
         \Illuminate\Support\Facades\Gate::authorize('learn-course', $this->course);
         abort_unless($this->quiz, 403);
+        abort_if($this->quizAlreadyPassed, 403);
+        abort_if($this->quiz->questions->isEmpty(), 422, 'This quiz does not have any questions yet.');
+
+        $rules = [];
+        foreach ($this->quiz->questions as $question) {
+            $rules["responses.{$question->id}"] = [
+                'required',
+                'integer',
+                Rule::in($question->answers->pluck('id')->all()),
+            ];
+        }
+        $this->validate($rules);
 
         $totalPoints = 0;
         $earnedPoints = 0;
+        $answerRows = [];
 
         foreach ($this->quiz->questions as $question) {
             $totalPoints += $question->points;
@@ -194,6 +251,14 @@ class LessonPlayer extends Component
             if ($answer?->is_correct) {
                 $earnedPoints += $question->points;
             }
+
+            $answerRows[] = [
+                'question_id' => $question->id,
+                'answer_id' => $answer?->id,
+                'text_answer' => null,
+                'is_correct' => (bool) $answer?->is_correct,
+                'points_earned' => $answer?->is_correct ? $question->points : 0,
+            ];
         }
 
         $this->quizScore = (int) round(($earnedPoints / max($totalPoints, 1)) * 100);
@@ -208,6 +273,7 @@ class LessonPlayer extends Component
             'passed'         => $this->quizPassed,
             'completed_at'   => now(),
         ]);
+        $attempt->answers()->createMany($answerRows);
 
         // ✅ CRITICAL FIX
         if ($this->quizPassed) {

@@ -61,7 +61,7 @@
         </h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;">
             @foreach($block['items'] as $link)
-            <a href="{{ $link['url'] }}" target="_blank" class="bg-gray-50/50"
+                <a href="{{ $link['url'] }}" target="_blank" rel="noopener noreferrer" class="bg-gray-50/50"
                 style="display: flex; align-items: center; justify-content: space-between; padding: 10px; border-radius: 14px; border: 1px solid rgba(128,128,128,0.2); text-decoration: none; color: inherit; transition: all 0.2s ease;"
                 onmouseover="this.style.borderColor='#2563eb'; this.style.transform='translateY(-2px)';"
                 onmouseout="this.style.borderColor='rgba(128,128,128,0.2)'; this.style.transform='translateY(0)';">

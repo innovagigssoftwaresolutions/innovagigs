@@ -2,7 +2,7 @@
     <div class="ig-page ig-no-overflow rounded-3xl px-4 py-6 sm:p-8">
     <div class="max-w-7xl mx-auto w-full min-w-0">
         <h1 class="ig-display text-[22px] sm:text-[26px]">Educator Applications</h1>
-        <p class="ig-meta mt-1 text-[13px]">Review, approve or reject people who applied to teach on Innovagigs.</p>
+        <p class="ig-meta mt-1 text-[13px]">Review, approve or reject people who applied to teach on Crescias.</p>
 
         @if(session('status'))
             <div class="mt-4 rounded-lg border px-4 py-3 text-[13.5px] font-semibold" style="border-color: #bbf7d0; background: #f0fdf4; color: #15803d;">{{ session('status') }}</div>

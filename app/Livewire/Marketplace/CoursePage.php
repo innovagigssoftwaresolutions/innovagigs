@@ -41,13 +41,19 @@ class CoursePage extends Component
 
     public function mount(string $slug)
     {
-        $this->course = Course::visible()->where('slug', $slug)
+        // Public catalog pages only expose visible courses, but an enrolled
+        // learner may still need the detail page for a private course (for
+        // example to review it from their dashboard). Authorization below
+        // decides access; an unknown slug always 404s.
+        $this->course = Course::where('slug', $slug)
             ->with([
                 'creator:id,name,avatar,bio',
                 'modules' => fn ($q) => $q->select('id', 'course_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
                 'modules.lessons' => fn ($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
             ])
             ->firstOrFail();
+
+        \Illuminate\Support\Facades\Gate::authorize('view', $this->course);
 
         $this->moduleCount = $this->course->modules->count();
         $this->totalLessons = $this->course->modules->pluck('lessons')->flatten()->count();

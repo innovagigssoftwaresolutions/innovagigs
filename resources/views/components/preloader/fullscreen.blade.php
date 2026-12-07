@@ -6,7 +6,7 @@
 <div id="ig-boot" class="ig-boot" aria-hidden="true">
     <div class="ig-boot-inner">
         <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="ig-boot-logo">
-        <p class="ig-boot-name">{{ config('app.name', 'Innovagigs') }}</p>
+        <p class="ig-boot-name">{{ config('app.name', 'Crescias') }}</p>
         <p class="ig-boot-msg">Loading your learning experience…</p>
         <div class="ig-boot-track" role="presentation"><span></span></div>
     </div>

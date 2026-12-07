@@ -23,7 +23,7 @@ class AdminInvitation extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Innovagigs Admin Account Is Ready',
+            subject: 'Your Crescias Admin Account Is Ready',
         );
     }
 

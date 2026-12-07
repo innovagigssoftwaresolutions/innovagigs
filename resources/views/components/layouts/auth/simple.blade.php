@@ -10,9 +10,9 @@
         {{-- Simplified public header --}}
         <header class="border-b" style="border-color: var(--ig-line); background: var(--ig-surface);">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between" style="min-height: 60px;">
-                <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="Innovagigs home">
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="Crescias home">
                     <img src="{{ asset('assets/logos/favicon.png') }}" alt="" class="w-7 h-7 object-contain">
-                    <span class="font-extrabold tracking-tight text-[16px]" style="color: var(--ig-ink);">Innovagigs</span>
+                    <span class="font-extrabold tracking-tight text-[16px]" style="color: var(--ig-ink);">Crescias</span>
                 </a>
                 <nav class="flex items-center gap-1 text-[13.5px] font-semibold" aria-label="Auth">
                     <a href="{{ route('courses') }}" class="px-3 py-2 rounded-lg hover:underline">Courses</a>
@@ -31,7 +31,7 @@
                     {{ $slot }}
                 </div>
                 <p class="ig-meta text-center text-[12.5px] mt-6">
-                    © {{ date('Y') }} {{ config('app.name', 'Innovagigs') }}
+                    © {{ date('Y') }} {{ config('app.name', 'Crescias') }}
                     ·
                     <a href="{{ route('terms') }}" class="hover:underline">Terms</a>
                     ·

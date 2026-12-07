@@ -12,7 +12,7 @@
             <div class="space-y-4">
             <div>
                 <label for="cc-name" class="block text-[13px] font-bold mb-1.5">Course name</label>
-                <input id="cc-name" type="text" wire:model.live.debounce.300ms="name" placeholder="Web Development 2: HTML, CSS &amp; JavaScript"
+                <input id="cc-name" type="text" wire:model.live.debounce.300ms="name" placeholder="Everyday French: confident conversations"
                     class="w-full rounded-lg border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line);">
                 @error('name') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
             </div>
@@ -34,7 +34,7 @@
 
         <section class="ig-card p-5 sm:p-6" aria-label="Course image">
             <h2 class="ig-h2 text-[17px] mb-1">Course Image</h2>
-            <p class="ig-meta text-[12.5px] mb-4">Learners see this on the homepage, marketplace and course page.</p>
+            <p class="ig-meta text-[12.5px] mb-4">Optional. Learners see this on the homepage, marketplace and course page.</p>
             <div>
                 <span class="block text-[13px] font-bold mb-1.5">Course image</span>
                 <div class="rounded-xl border-2 border-dashed p-5 text-center" style="border-color: var(--ig-line);">

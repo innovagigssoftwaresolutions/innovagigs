@@ -7,7 +7,7 @@
         <div class="ig-card p-6 sm:p-8 mt-8 space-y-6 text-[14.5px] leading-relaxed" style="color: var(--ig-muted);">
             <section>
                 <h2 class="font-bold text-[16px] mb-1.5" style="color: var(--ig-ink);">1. The platform</h2>
-                <p>Innovagigs provides an online learning marketplace where educators and learning organisations publish courses and learners enrol to study them.</p>
+                <p>Crescias provides an online learning marketplace where educators and learning organisations publish courses and learners enrol to study them.</p>
             </section>
             <section>
                 <h2 class="font-bold text-[16px] mb-1.5" style="color: var(--ig-ink);">2. Accounts</h2>
@@ -27,7 +27,7 @@
             </section>
             <section>
                 <h2 class="font-bold text-[16px] mb-1.5" style="color: var(--ig-ink);">6. Changes</h2>
-                <p>These terms will be updated as the platform grows. Continued use of Innovagigs means you accept the current version.</p>
+                <p>These terms will be updated as the platform grows. Continued use of Crescias means you accept the current version.</p>
             </section>
         </div>
     </div>

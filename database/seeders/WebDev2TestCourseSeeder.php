@@ -22,17 +22,21 @@ class WebDev2TestCourseSeeder extends Seeder
 
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('WebDev2TestCourseSeeder is restricted to local or testing environments.');
+        }
+
         if (Course::where('slug', self::COURSE_SLUG)->exists()) {
             $this->command->info('Web Development 2 test course already exists. Skipping.');
             return;
         }
 
         DB::transaction(function () {
-            // Demo owner: the DemoSeeder test creator (falls back to id 1 on
-            // legacy databases where the old DatabaseSeeder ran first).
-            $creatorId = \App\Models\Creators::where('email', CreatorTestAccountSeeder::EMAIL)->value('id')
-                ?? \App\Models\User::where('email', CreatorTestAccountSeeder::EMAIL)->value('id')
-                ?? 1;
+            // Never attach demo content to an arbitrary account.
+            $creatorId = \App\Models\Creators::where('email', CreatorTestAccountSeeder::EMAIL)->value('id');
+            if (! $creatorId) {
+                throw new \RuntimeException('Run CreatorTestAccountSeeder before creating demo course content.');
+            }
 
             $course = Course::create([
                 'creator_id' => $creatorId,
@@ -42,7 +46,7 @@ class WebDev2TestCourseSeeder extends Seeder
                 'thumbnail' => 'https://images.unsplash.com/photo-1547658719-da2b51169166',
                 'price' => 0,
                 'version' => '1.0',
-                'published' => true,
+                'published' => false,
                 'meta' => ['level' => 'beginner', 'language' => 'English'],
             ]);
 
@@ -61,7 +65,10 @@ class WebDev2TestCourseSeeder extends Seeder
 
             // Enroll the demo creator as the sample learner (demo only —
             // production enrollments are created exclusively by payment).
-            $demoUserId = \App\Models\User::where('email', CreatorTestAccountSeeder::EMAIL)->value('id') ?? 1;
+            $demoUserId = \App\Models\User::where('email', CreatorTestAccountSeeder::EMAIL)->value('id');
+            if (! $demoUserId) {
+                throw new \RuntimeException('The demo learner account is missing.');
+            }
 
             Enrollment::firstOrCreate(
                 ['user_id' => $demoUserId, 'course_id' => $course->id],
@@ -134,6 +141,7 @@ class WebDev2TestCourseSeeder extends Seeder
             'time_limit_seconds' => 600,
             'attempts_allowed' => 3,
         ]);
+        $lesson->quizzes()->attach($quiz->id);
 
         foreach ($questions as $qi => $q) {
             $question = Question::create([

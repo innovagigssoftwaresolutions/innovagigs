@@ -25,6 +25,7 @@ class CourseObserver
     {
         Cache::forget('home:top_rated');
         Cache::forget('home:latest');
+        Cache::forget('home:most_purchased');
         Cache::forget('home:educators');
         Cache::forget('home:counts');
         Cache::forget('browse:levels');

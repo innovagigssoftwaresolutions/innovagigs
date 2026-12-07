@@ -10,6 +10,8 @@ class MyCourses extends Component
 {
     public $courses = [];
 
+    public $recommended = [];
+
     public function mount()
     {
         $user = User::find(Auth::id());
@@ -59,6 +61,28 @@ class MyCourses extends Component
                 'resume_module_title' => $resumeModule?->title,
             ];
         })->toArray();
+
+        // Recommendations: published, discoverable courses the learner has not
+        // already enrolled in, weighted by genuine review ratings first.
+        $enrolledCourseIds = $user->enrollments()->pluck('course_id')->filter()->all();
+
+        $this->recommended = \App\Models\Course::visible()
+            ->whereNotIn('id', $enrolledCourseIds)
+            ->with([
+                'creator:id,name,avatar',
+                'modules:id,course_id,published',
+                'modules.lessons:id,module_id,published',
+            ])
+            ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
+            ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
+            ->withCount(['enrollments as purchases_count' => fn ($q) => $q->where('active', true)])
+            ->orderByDesc('reviews_avg_rating')
+            ->orderByDesc('reviews_count')
+            ->latest()
+            ->take(3)
+            ->get()
+            ->map(fn ($course) => \App\Support\PublicCourse::toCard($course))
+            ->toArray();
     }
 
     public function render()

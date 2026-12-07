@@ -30,6 +30,7 @@ class PublicCourse
             // Real aggregates when the query used withAvg/withCount('reviews').
             'rating_avg' => isset($course->reviews_avg_rating) ? (float) $course->reviews_avg_rating : null,
             'reviews_count' => isset($course->reviews_count) ? (int) $course->reviews_count : 0,
+            'purchases_count' => isset($course->purchases_count) ? (int) $course->purchases_count : 0,
         ];
     }
 
