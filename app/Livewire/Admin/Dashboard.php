@@ -21,7 +21,8 @@ class Dashboard extends Component
             return [
                 'totalUsers' => User::where('role', 'user')->count(),
                 'totalCreators' => Creators::count(),
-                'publishedCourses' => Course::where('published', true)->whereNull('suspended_at')->count(),
+                'publishedCourses' => Course::visible()->count(),
+                'pendingCourses' => Course::where('moderation_status', Course::STATUS_PENDING_REVIEW)->count(),
                 'purchaseCount' => Enrollment::where('active', true)->count(),
                 'revenue' => (float) Enrollment::where('active', true)->sum('price_paid'),
                 'reviewsCount' => CourseReviews::whereNull('hidden_at')->count(),
@@ -34,6 +35,7 @@ class Dashboard extends Component
         $totalUsers = $stats['totalUsers'];
         $totalCreators = $stats['totalCreators'];
         $publishedCourses = $stats['publishedCourses'];
+        $pendingCourses = $stats['pendingCourses'];
         $purchaseCount = $stats['purchaseCount'];
         $revenue = $stats['revenue'];
         $reviewsCount = $stats['reviewsCount'];
@@ -49,7 +51,7 @@ class Dashboard extends Component
         $recentUsers = User::latest()->take(6)->get(['id', 'name', 'email', 'role', 'suspended_at', 'created_at']);
 
         return view('livewire.admin.dashboard', compact(
-            'totalUsers', 'totalCreators', 'publishedCourses', 'purchaseCount',
+            'totalUsers', 'totalCreators', 'publishedCourses', 'pendingCourses', 'purchaseCount',
             'revenue', 'reviewsCount', 'suspendedUsers', 'suspendedCourses',
             'pendingApplications', 'recentPurchases', 'recentUsers'
         ))->layout('components.layouts.admin', ['title' => 'Admin Dashboard']);

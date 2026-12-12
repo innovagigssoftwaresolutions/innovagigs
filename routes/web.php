@@ -15,3 +15,8 @@ require __DIR__.'/home.php';
 require __DIR__.'/user.php';
 require __DIR__.'/creator.php';
 require __DIR__.'/admin.php';
+
+// Local-only developer tooling (email previews). Never loaded in production.
+if (app()->environment('local')) {
+    require __DIR__.'/dev.php';
+}

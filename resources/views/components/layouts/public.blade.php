@@ -1,8 +1,25 @@
-@props(['title' => null])
+@props([
+    'title' => null,
+    'description' => null,
+    'canonical' => null,
+    'ogImage' => null,
+    'ogType' => 'website',
+    'ogImageAlt' => null,
+    'structuredData' => null,
+    'robots' => 'index, follow',
+])
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    @include('partials.head')
+    @include('partials.head', [
+        'description' => $description ?? null,
+        'canonical' => $canonical ?? null,
+        'ogImage' => $ogImage ?? null,
+        'ogType' => $ogType ?? 'website',
+        'ogImageAlt' => $ogImageAlt ?? null,
+        'robots' => $robots ?? 'index, follow',
+        'structuredData' => $structuredData ?? null,
+    ])
 </head>
 <body class="min-h-screen antialiased" style="background: var(--ig-page); color: var(--ig-ink);">
     <x-preloader.fullscreen />
@@ -80,6 +97,7 @@
                     <li><a href="{{ route('courses') }}" class="hover:underline">Courses</a></li>
                     <li><a href="{{ route('why') }}" class="hover:underline">Why Choose Us</a></li>
                     <li><a href="{{ route('faq') }}" class="hover:underline">FAQ</a></li>
+                    <li><a href="{{ route('contact') }}" class="hover:underline">Contact &amp; Support</a></li>
                 </ul>
             </nav>
             <nav aria-label="Teach">
@@ -100,10 +118,17 @@
         </div>
         <div class="border-t" style="border-color: var(--ig-line);">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-2">
-                <p class="ig-meta text-[12.5px]">© {{ date('Y') }} {{ config('app.name', 'Crescias') }}. All rights reserved.</p>
-                @auth
-                    <a href="{{ route('dashboard') }}" class="ig-meta font-bold hover:underline text-[12.5px]">Go to My Learning →</a>
-                @endauth
+                <p class="ig-meta text-[12.5px]">© {{ date('Y') }} {{ config('crescias.site_name', config('app.name', 'Crescias')) }}. All rights reserved.</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="https://crescias.com" class="ig-meta font-semibold hover:underline text-[12.5px]">crescias.com</a>
+                    <span aria-hidden="true" class="ig-meta text-[12.5px]">·</span>
+                    <a href="{{ config('crescias.social.x', 'https://x.com/crescias') }}" target="_blank" rel="noopener noreferrer" class="ig-meta font-semibold hover:underline text-[12.5px]">X</a>
+                    <a href="{{ config('crescias.social.linkedin', 'https://www.linkedin.com/company/crescias') }}" target="_blank" rel="noopener noreferrer" class="ig-meta font-semibold hover:underline text-[12.5px]">LinkedIn</a>
+                    <a href="{{ config('crescias.social.instagram', 'https://www.instagram.com/crescias') }}" target="_blank" rel="noopener noreferrer" class="ig-meta font-semibold hover:underline text-[12.5px]">Instagram</a>
+                    @auth
+                        <a href="{{ route('dashboard') }}" class="ig-meta font-bold hover:underline text-[12.5px]">Go to My Learning →</a>
+                    @endauth
+                </div>
             </div>
         </div>
     </footer>

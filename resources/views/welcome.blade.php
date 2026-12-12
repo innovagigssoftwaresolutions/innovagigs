@@ -1,4 +1,34 @@
-<x-layouts.public title="Learn practical skills from educators">
+@php
+    $cresciasSiteUrl = config('crescias.site_url', 'https://crescias.com');
+    $homeJsonLd = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'WebSite',
+                'name' => config('crescias.site_name', 'Crescias'),
+                'url' => $cresciasSiteUrl,
+                'potentialAction' => [
+                    '@type' => 'SearchAction',
+                    'target' => $cresciasSiteUrl.'/courses?search={search_term_string}',
+                    'query-input' => 'required name=search_term_string',
+                ],
+            ],
+            [
+                '@type' => 'Organization',
+                'name' => config('crescias.site_name', 'Crescias'),
+                'url' => $cresciasSiteUrl,
+                'logo' => config('crescias.logo_url'),
+                'description' => config('crescias.company_description'),
+            ],
+        ],
+    ];
+@endphp
+
+<x-layouts.public
+    :title="config('crescias.default_title')"
+    :description="config('crescias.default_description')"
+    :structuredData="$homeJsonLd"
+>
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Hero --}}
         <section class="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center pt-10 pb-12 sm:pt-14 sm:pb-16">

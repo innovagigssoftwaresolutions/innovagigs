@@ -35,6 +35,13 @@
                     <p class="ig-stat-label">Published Courses</p>
                 </div>
             </div>
+            <a href="{{ route('admin.courses.index', ['status' => 'pending_review']) }}" class="ig-card ig-stat ig-card-hover" wire:navigate>
+                <div class="ig-stat-ic" aria-hidden="true">🕓</div>
+                <div class="min-w-0">
+                    <p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($pendingCourses) }}">{{ formatNumber($pendingCourses) }}</p>
+                    <p class="ig-stat-label">Awaiting review</p>
+                </div>
+            </a>
             <div class="ig-card ig-stat">
                 <div class="ig-stat-ic" aria-hidden="true">🛒</div>
                 <div class="min-w-0">

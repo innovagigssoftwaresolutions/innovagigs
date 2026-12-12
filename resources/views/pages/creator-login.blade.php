@@ -1,4 +1,4 @@
-<x-layouts.public title="Creator Login">
+<x-layouts.public title="Creator Login" description="Sign in to your Crescias creator workspace to build and manage your courses." robots="noindex, nofollow">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div class="max-w-md mx-auto">
             <div class="flex items-center gap-2.5 justify-center">

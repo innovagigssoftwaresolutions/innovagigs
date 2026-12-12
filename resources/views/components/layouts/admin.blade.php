@@ -32,6 +32,7 @@
 
                 <flux:navlist.group :heading="__('Learning')" class="grid">
                     <flux:navlist.item icon="book-open" :href="route('admin.courses.index')" :current="request()->routeIs('admin.courses.*')" wire:navigate>{{ __('Courses & Content') }}</flux:navlist.item>
+                    <flux:navlist.item icon="inbox" :href="route('admin.courses.index', ['status' => 'pending_review'])" :current="request()->fullUrlIs(route('admin.courses.index', ['status' => 'pending_review']))" wire:navigate>{{ __('Review Queue') }}</flux:navlist.item>
                     <flux:navlist.item icon="star" :href="route('admin.reviews.index')" :current="request()->routeIs('admin.reviews.*')" wire:navigate>{{ __('Reviews') }}</flux:navlist.item>
                     <flux:navlist.item icon="inbox" :href="route('admin.educator-applications.index')" :current="request()->routeIs('admin.educator-applications.*')" wire:navigate>{{ __('Applications') }}</flux:navlist.item>
                 </flux:navlist.group>

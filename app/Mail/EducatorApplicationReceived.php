@@ -27,6 +27,7 @@ class EducatorApplicationReceived extends Mailable implements ShouldQueue
     {
         return new Content(
             view: 'emails.educator.received',
+            text: 'emails.educator.received-text',
         );
     }
 }

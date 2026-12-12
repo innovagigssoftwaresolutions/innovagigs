@@ -2,14 +2,25 @@
     <div class="max-w-7xl mx-auto space-y-5 min-w-0">
         <header>
             <h1 class="ig-display text-[22px] sm:text-[26px]">Courses & Content</h1>
-            <p class="ig-meta mt-1 text-[13px]">Inspect and moderate real course content. Suspension hides it publicly without deleting anything.</p>
+            <p class="ig-meta mt-1 text-[13px]">Review submissions, inspect real course content and moderate what learners see.</p>
         </header>
+
+        @if ($pendingCount > 0)
+            <div class="rounded-xl border px-4 py-3 text-[13.5px] flex flex-wrap items-center justify-between gap-2" style="border-color: #fde68a; background: #fffbeb; color: #92400e;" role="status">
+                <span><strong>{{ $pendingCount }}</strong> {{ \Illuminate\Support\Str::plural('course', $pendingCount) }} waiting for review.</span>
+                <button wire:click="$set('status', 'pending_review')" class="ig-btn" style="min-height: 34px; padding: 4px 12px; font-size: 12.5px; background: #92400e; color: #fff;">Open queue</button>
+            </div>
+        @endif
 
         <div class="flex flex-wrap gap-2.5">
             <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search title or slug…"
                 class="rounded-lg border px-3.5 py-2 text-[13.5px] bg-white min-w-0 flex-1 sm:max-w-xs" style="border-color: var(--ig-line);">
             <select wire:model.live="status" class="rounded-lg border px-3 py-2 text-[13px] bg-white" style="border-color: var(--ig-line);">
                 <option value="all">All statuses</option>
+                <option value="pending_review">Pending review</option>
+                <option value="changes_requested">Changes requested</option>
+                <option value="rejected">Rejected</option>
+                <option value="unpublished_changes">Updates pending review</option>
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
                 <option value="suspended">Suspended</option>
@@ -29,7 +40,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <p class="font-bold text-[14px] break-words min-w-0">{{ $course->name }}</p>
                         <span class="inline-block px-2.5 py-1 rounded-full text-[11.5px] font-bold shrink-0"
-                            style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->published) background:#dcfce7; color:#15803d; @else background:#f1f5f9; color: var(--ig-muted); @endif">
+                            style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->isVisible()) background:#dcfce7; color:#15803d; @elseif($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW) background:#fef3c7; color:#92400e; @elseif($course->moderation_status === \App\Models\Course::STATUS_REJECTED) background:#fee2e2; color:#b91c1c; @else background:#f1f5f9; color: var(--ig-muted); @endif">
                             {{ $course->statusLabel() }}
                         </span>
                     </div>
@@ -64,7 +75,7 @@
                                 <td class="px-4 py-3 whitespace-nowrap" title="{{ \App\Support\NumberFormat::full($course->enrollments_count) }}">{{ formatNumber($course->enrollments_count) }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     <span class="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold"
-                                        style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->published) background:#dcfce7; color:#15803d; @else background:#f1f5f9; color: var(--ig-muted); @endif">
+                                        style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->isVisible()) background:#dcfce7; color:#15803d; @elseif($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW) background:#fef3c7; color:#92400e; @elseif($course->moderation_status === \App\Models\Course::STATUS_REJECTED) background:#fee2e2; color:#b91c1c; @else background:#f1f5f9; color: var(--ig-muted); @endif">
                                         {{ $course->statusLabel() }}
                                     </span>
                                 </td>

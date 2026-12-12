@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Enrollment;
+use App\Services\CresciasNotifier;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -11,6 +12,17 @@ use Illuminate\Support\Facades\Cache;
  */
 class EnrollmentObserver
 {
+    public function created(Enrollment $enrollment): void
+    {
+        Cache::forget('home:most_purchased');
+
+        // Confirmation is only for real, active access. The mailer queues
+        // after the surrounding transaction commits.
+        if ((bool) $enrollment->active) {
+            CresciasNotifier::enrollmentConfirmed($enrollment);
+        }
+    }
+
     public function saved(Enrollment $enrollment): void
     {
         Cache::forget('home:most_purchased');

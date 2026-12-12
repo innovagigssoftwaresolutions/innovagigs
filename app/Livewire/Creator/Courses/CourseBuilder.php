@@ -319,28 +319,49 @@ class CourseBuilder extends Component
         $this->confirmingDeleteLesson = null;
     }
 
-    // ---------- publish ----------
+    // ---------- publish / moderation ----------
 
-    public function publish(): mixed
+    /**
+     * Creators never publish directly. This submits the course to the
+     * administrator moderation queue; it remains private until approved.
+     */
+    public function submitForReview(): mixed
     {
         $checklist = $this->checklist();
 
         if (in_array(false, $checklist, true)) {
-            session()->flash('status', 'Complete the checklist below before publishing.');
+            session()->flash('status', 'Complete the checklist below before submitting for review.');
+
             return null;
         }
 
-        $this->course->update(['published' => true]);
+        $course = app(\App\Services\CourseModeration::class)
+            ->submit($this->course, auth()->user());
+
+        $this->course = $course->fresh();
 
         return redirect()->route('creator.courses.edit', $this->course)
-            ->with('status', 'Your course is now published and visible to learners.');
+            ->with('status', 'Your course was submitted for review. It stays private until an administrator approves it.');
+    }
+
+    /** Backward-compatible alias: publishing now means "submit for review". */
+    public function publish(): mixed
+    {
+        return $this->submitForReview();
     }
 
     public function unpublish(): void
     {
-        $this->course->update(['published' => false]);
+        // Withdrawing a live course is safe: it stays enrolled learners'
+        // content but disappears from public discovery until resubmitted
+        // and approved again.
+        $this->course->forceFill([
+            'published' => false,
+            'moderation_status' => Course::STATUS_DRAFT,
+        ])->save();
+
         $this->course->refresh();
-        session()->flash('status', 'Course moved back to draft. Learners can no longer discover it.');
+        session()->flash('status', 'Course withdrawn from public view and moved back to draft.');
     }
 
     public function checklist(): array

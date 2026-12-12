@@ -30,6 +30,8 @@ class User extends Authenticatable
         'suspended_at',
         'suspension_reason',
         'is_primary_admin',
+        'last_login_at',
+        'last_login_ip',
     ];
 
     /**
@@ -57,6 +59,7 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'suspended_at' => 'datetime',
             'is_primary_admin' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
     }
 

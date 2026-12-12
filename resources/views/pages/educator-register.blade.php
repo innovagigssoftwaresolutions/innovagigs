@@ -1,4 +1,4 @@
-<x-layouts.public title="Apply to Become an Educator">
+<x-layouts.public title="Apply to Become an Educator" description="Submit your Crescias educator application and start creating courses for learners.">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div class="max-w-xl mx-auto">
             <p class="ig-eyebrow text-[11px]">Become an Educator</p>

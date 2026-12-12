@@ -40,12 +40,12 @@ class Create extends Component
 
         try {
             // Queued (ShouldQueue): admin creation must not block on SMTP.
-            Mail::to($admin->email)->queue(new AdminInvitation(
+            Mail::to($admin->email)->queue((new AdminInvitation(
                 adminName: $admin->name,
                 adminEmail: $admin->email,
                 loginUrl: route('admin.login'),
                 temporaryPassword: $temporaryPassword,
-            ));
+            ))->afterCommit());
 
             return redirect()->route('admin.administrators.index')
                 ->with('status', 'Admin created. Login credentials were emailed to '.$admin->email.'.');
