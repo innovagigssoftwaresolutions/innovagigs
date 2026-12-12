@@ -6,24 +6,24 @@ use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Mail;
 
-test('every successful sign-in queues one security notification', function () {
+test('every successful sign-in sends one security notification immediately', function () {
     Mail::fake();
 
     $user = User::factory()->create(['role' => 'creator']);
 
     app(RecordUserLogin::class)->handle(new Login('web', $user, false));
 
-    Mail::assertQueuedCount(1);
-    Mail::assertQueued(CresciasMail::class, function (CresciasMail $mail) use ($user) {
+    Mail::assertSentCount(1);
+    Mail::assertSent(CresciasMail::class, function (CresciasMail $mail) use ($user) {
         $html = $mail->render();
 
         return $mail->hasTo($user->email)
             && $mail->mailSubject === 'New sign-in to your Crescias account'
-            && $mail->afterCommit === true
             && str_contains($html, $user->name)
             && str_contains($html, 'Educator')
             && str_contains($html, 'If you do not recognise this activity');
     });
+    Mail::assertNotQueued(CresciasMail::class);
 });
 
 test('a single sign-in event never sends duplicate security notifications', function () {
@@ -35,7 +35,7 @@ test('a single sign-in event never sends duplicate security notifications', func
     app(RecordUserLogin::class)->handle($event);
     app(RecordUserLogin::class)->handle($event);
 
-    Mail::assertQueuedCount(1);
+    Mail::assertSentCount(1);
 });
 
 test('login notifications are sent to administrators too', function () {
@@ -45,7 +45,7 @@ test('login notifications are sent to administrators too', function () {
 
     app(RecordUserLogin::class)->handle(new Login('web', $admin, false));
 
-    Mail::assertQueued(CresciasMail::class, function (CresciasMail $mail) use ($admin) {
+    Mail::assertSent(CresciasMail::class, function (CresciasMail $mail) use ($admin) {
         return $mail->hasTo($admin->email)
             && str_contains($mail->render(), 'Administrator');
     });

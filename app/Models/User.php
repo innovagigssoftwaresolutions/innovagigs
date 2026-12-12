@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Notifications\QueuedResetPassword;
 use App\Notifications\QueuedVerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -139,18 +140,43 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Queue account emails so a slow/unavailable mail server never blocks
-     * login, registration or password reset. Both notifications use the
-     * branded Crescias template registered in AppServiceProvider. They are
-     * queued after the surrounding DB transaction commits.
+     * Deliver account emails immediately so a learner or educator never waits
+     * for the five-minute queue worker to confirm their address or reset a
+     * password. Both notifications use the branded Crescias template
+     * registered in AppServiceProvider.
+     *
+     * A transport failure is logged (never with the token or URL) and flagged
+     * on the request so the UI can retry instead of claiming success.
      */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify((new QueuedVerifyEmail)->afterCommit());
+        try {
+            $this->notify(new QueuedVerifyEmail);
+        } catch (\Throwable $e) {
+            $this->reportCriticalEmailFailure('verification', $e);
+        }
     }
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
-        $this->notify((new QueuedResetPassword($token))->afterCommit());
+        try {
+            $this->notify(new QueuedResetPassword($token));
+        } catch (\Throwable $e) {
+            $this->reportCriticalEmailFailure('password-reset', $e);
+        }
+    }
+
+    private function reportCriticalEmailFailure(string $type, \Throwable $e): void
+    {
+        // The reset token / signed verification URL is never part of this
+        // context, and SMTP credentials are never written to the log.
+        Log::error('Crescias account email could not be delivered.', [
+            'user_id' => $this->getKey(),
+            'type' => $type,
+            'exception' => $e::class,
+            'message' => $e->getMessage(),
+        ]);
+
+        request()->attributes->set('crescias.mail_failed', $type);
     }
 }

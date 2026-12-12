@@ -112,6 +112,13 @@ class EducatorApplicationController extends Controller
 
         $application->refresh();
 
+        // Educators must confirm their address too. This is a critical email,
+        // so it is delivered immediately rather than waiting for the queue
+        // cron. Failures are caught and logged inside User.
+        if ($application->user && ! $application->user->hasVerifiedEmail()) {
+            $application->user->sendEmailVerificationNotification();
+        }
+
         // Queued (ShouldQueue mailable): approval must not 500 if SMTP is slow/down.
         try {
             Mail::to($application->email)->queue(

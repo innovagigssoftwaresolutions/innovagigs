@@ -87,7 +87,7 @@ test('verified users do not see the verification notice', function () {
         ->assertDontSee('Verify your email address');
 });
 
-test('the verification banner queues a new branded link', function () {
+test('the verification banner sends a new branded link immediately', function () {
     Notification::fake();
 
     $user = User::factory()->unverified()->create();
@@ -99,6 +99,25 @@ test('the verification banner queues a new branded link', function () {
         ->assertSet('feedback', 'verification-link-sent');
 
     Notification::assertSentTo($user, \App\Notifications\QueuedVerifyEmail::class);
+});
+
+test('the verification banner throttles repeated resend requests', function () {
+    Notification::fake();
+
+    $user = User::factory()->unverified()->create();
+
+    \Illuminate\Support\Facades\RateLimiter::clear('verification-resend:'.$user->id);
+
+    $this->actingAs($user);
+
+    $component = Livewire::test(\App\Livewire\Auth\VerifyEmailBanner::class);
+
+    $component->call('resend');
+    $component->call('resend');
+    $component->call('resend');
+    $component->call('resend')->assertSet('feedback', 'too-many-requests');
+
+    Notification::assertSentToTimes($user, \App\Notifications\QueuedVerifyEmail::class, 3);
 });
 
 test('verification success message is shown on the dashboard', function () {
@@ -134,6 +153,30 @@ test('administrator verification redirects to the admin workspace', function () 
 
     $this->actingAs($user)->get($verificationUrl)
         ->assertRedirect(route('admin.dashboard', absolute: false).'?verified=1');
+});
+
+test('unverified educators see the verification notice on their dashboard', function () {
+    $user = User::factory()->unverified()->create(['role' => 'creator']);
+
+    \App\Models\Creators::create([
+        'user_id' => $user->id,
+        'name' => $user->name,
+        'email' => $user->email,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('creator.dashboard'))
+        ->assertOk()
+        ->assertSee('Verify your email address')
+        ->assertSee($user->email);
+});
+
+test('unverified administrators are sent to the verification notice', function () {
+    $user = User::factory()->unverified()->create(['role' => 'admin']);
+
+    $this->actingAs($user)
+        ->get(route('admin.dashboard'))
+        ->assertRedirect(route('verification.notice'));
 });
 
 test('unverified educators cannot open course publishing screens', function () {

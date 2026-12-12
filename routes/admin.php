@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Route;
 // Dedicated admin login (same session guard/role system — branded entry point).
 Route::view('admin/login', 'pages.admin-login')->name('admin.login');
 
-Route::prefix('admin')->name('admin.')->middleware(['admin'])->group(function () {
+// `verified` closes the only dashboard an unverified member could otherwise
+// use with full privileges. The branded verification notice explains why.
+Route::prefix('admin')->name('admin.')->middleware(['admin', 'verified'])->group(function () {
     Route::get('', \App\Livewire\Admin\Dashboard::class)->name('dashboard');
     Route::redirect('dashboard', '/admin')->name('dashboard.alias');
 

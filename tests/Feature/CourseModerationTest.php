@@ -506,13 +506,13 @@ test('registration sends one branded welcome email', function () {
 
     expect($user)->toBeInstanceOf(User::class);
 
-    Mail::assertQueued(CresciasMail::class, function (CresciasMail $mail) use ($user) {
+    Mail::assertSent(CresciasMail::class, function (CresciasMail $mail) use ($user) {
         return $mail->hasTo($user->email)
-            && $mail->mailSubject === 'Welcome to Crescias'
-            && $mail->afterCommit === true;
+            && $mail->mailSubject === 'Welcome to Crescias';
     });
 
-    Mail::assertQueuedCount(1);
+    Mail::assertSentCount(1);
+    Mail::assertNotQueued(CresciasMail::class);
 });
 
 test('a sign-in from a new IP sends one security alert', function () {
@@ -530,11 +530,12 @@ test('a sign-in from a new IP sends one security alert', function () {
 
     expect($user->last_login_ip)->not->toBe('10.10.10.10');
 
-    Mail::assertQueued(CresciasMail::class, function (CresciasMail $mail) use ($user) {
+    Mail::assertSent(CresciasMail::class, function (CresciasMail $mail) use ($user) {
         return $mail->hasTo($user->email)
             && $mail->mailSubject === 'New sign-in to your Crescias account';
     });
-    Mail::assertQueuedCount(1);
+    Mail::assertSentCount(1);
+    Mail::assertNotQueued(CresciasMail::class);
 });
 
 test('the email preview route is unavailable outside local development', function () {

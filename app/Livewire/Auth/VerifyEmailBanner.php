@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 
 /**
@@ -22,9 +23,27 @@ class VerifyEmailBanner extends Component
             return;
         }
 
+        // Fortify's route throttle protects POSTs; this guard protects the
+        // dashboard button as well (three requests per minute per account).
+        $throttleKey = 'verification-resend:'.$user->getKey();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            $this->feedback = 'too-many-requests';
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey, 60);
+
+        // Clear any flag left by an earlier action in this request.
+        request()->attributes->remove('crescias.mail_failed');
+
         $user->sendEmailVerificationNotification();
 
-        $this->feedback = 'verification-link-sent';
+        // Never claim the link was sent when the transport rejected it.
+        $this->feedback = request()->attributes->get('crescias.mail_failed') === 'verification'
+            ? 'verification-link-failed'
+            : 'verification-link-sent';
     }
 
     /**

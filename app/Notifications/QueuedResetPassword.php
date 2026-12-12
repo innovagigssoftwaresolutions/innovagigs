@@ -3,19 +3,21 @@
 namespace App\Notifications;
 
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
- * Laravel's standard reset-token notification, delivered through the queue.
- * The reset token and account context survive serialization; the branded mail
- * body is registered with ResetPassword::toMailUsing() in AppServiceProvider.
+ * Branded password-reset notification.
+ *
+ * Password resets are one of the most time-sensitive account emails, so this
+ * notification is delivered synchronously instead of waiting for the queue
+ * worker. The reset token is still generated and validated by Laravel's
+ * standard password broker.
+ *
+ * The historical class name is retained so notifications that were queued
+ * before this change can still be unserialized and delivered after deployment.
+ * The branded mail body is registered with ResetPassword::toMailUsing() in
+ * AppServiceProvider.
  */
-class QueuedResetPassword extends ResetPassword implements ShouldQueue
+class QueuedResetPassword extends ResetPassword
 {
-    use Queueable;
-
-    public int $tries = 3;
-
-    public int $backoff = 60;
+    //
 }

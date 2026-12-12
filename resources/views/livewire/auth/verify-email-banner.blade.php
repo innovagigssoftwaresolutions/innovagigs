@@ -4,6 +4,9 @@
     $showVerifiedFlash = $isVerified && request()->boolean('verified');
     $linkSent = $this->feedback === 'verification-link-sent'
         || session('status') === 'verification-link-sent';
+    $deliveryFailed = session('verification_mail_failed') === true
+        || $this->feedback === 'verification-link-failed';
+    $tooManyRequests = $this->feedback === 'too-many-requests';
 @endphp
 
 <div>
@@ -18,12 +21,25 @@
                             Verify your email address
                         </p>
                         <p class="mt-1 text-[13px] leading-relaxed break-words" style="color: #78350f;">
-                            We sent a verification link to <strong>{{ $user->email }}</strong>.
-                            Confirm it to unlock course publishing and keep your account secure.
+                            @if ($deliveryFailed)
+                                We could not send a verification link to <strong>{{ $user->email }}</strong>.
+                                Please try again with the Resend button below.
+                            @else
+                                We sent a verification link to <strong>{{ $user->email }}</strong>.
+                                Confirm it to unlock course publishing and keep your account secure.
+                            @endif
                         </p>
                         @if ($linkSent)
                             <p class="mt-2 text-[12.5px] font-semibold" style="color: #15803d;">
                                 A new verification link has been sent. Check your inbox and spam folder.
+                            </p>
+                        @elseif ($deliveryFailed)
+                            <p class="mt-2 text-[12.5px] font-semibold" style="color: #b91c1c;">
+                                The email could not be sent right now. Please try again shortly.
+                            </p>
+                        @elseif ($tooManyRequests)
+                            <p class="mt-2 text-[12.5px] font-semibold" style="color: #b45309;">
+                                Please wait a minute before requesting another verification link.
                             </p>
                         @endif
                     </div>

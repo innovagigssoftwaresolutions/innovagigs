@@ -37,6 +37,17 @@ class AppServiceProvider extends ServiceProvider
             \Laravel\Fortify\Contracts\VerifyEmailResponse::class,
             \App\Http\Responses\VerifyEmailResponse::class
         );
+
+        // Reset/verification mail is synchronous now, so surface a transport
+        // failure as an error instead of Fortify's "link sent" confirmation.
+        $this->app->bind(
+            \Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse::class,
+            \App\Http\Responses\SuccessfulPasswordResetLinkRequestResponse::class
+        );
+        $this->app->singleton(
+            \Laravel\Fortify\Contracts\EmailVerificationNotificationSentResponse::class,
+            \App\Http\Responses\EmailVerificationNotificationSentResponse::class
+        );
     }
 
     /**
