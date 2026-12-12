@@ -20,6 +20,8 @@
         'robots' => $robots ?? 'index, follow',
         'structuredData' => $structuredData ?? null,
     ])
+    {{-- livechat --}}
+    <script id="chatway" async="true" src="https://cdn.chatway.app/widget.js?id=30ZJeOTVfJQJ"></script>
 </head>
 <body class="min-h-screen antialiased" style="background: var(--ig-page); color: var(--ig-ink);">
     <x-preloader.fullscreen />
