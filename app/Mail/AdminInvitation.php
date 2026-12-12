@@ -31,6 +31,7 @@ class AdminInvitation extends Mailable implements ShouldQueue
     {
         return new Content(
             view: 'emails.admin.invitation',
+            text: 'emails.admin.invitation-text',
         );
     }
 }

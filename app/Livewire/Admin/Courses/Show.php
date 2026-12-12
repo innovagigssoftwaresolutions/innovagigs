@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Courses;
 use App\Models\Course;
 use App\Models\CourseReviews;
 use App\Models\Enrollment;
+use App\Services\CourseModeration;
 use Livewire\Component;
 
 class Show extends Component
@@ -14,10 +15,88 @@ class Show extends Component
     public ?string $suspendReason = null;
     public bool $confirmingSuspension = false;
 
+    /** Moderation decision UI: 'reject' | 'changes' | null */
+    public ?string $decisionMode = null;
+    public string $decisionReason = '';
+
     public function mount(Course $course)
     {
         $this->course = $course;
     }
+
+    // ---------- moderation decisions ----------
+
+    public function startDecision(string $mode): void
+    {
+        $this->decisionMode = in_array($mode, ['reject', 'changes'], true) ? $mode : null;
+        $this->decisionReason = '';
+        $this->resetErrorBag();
+    }
+
+    public function cancelDecision(): void
+    {
+        $this->decisionMode = null;
+        $this->decisionReason = '';
+    }
+
+    public function approve(): void
+    {
+        $course = $this->course->fresh();
+
+        \Illuminate\Support\Facades\Gate::authorize('update', $course);
+
+        app(CourseModeration::class)->approve($course, auth()->user());
+
+        $this->course = $course->fresh();
+        $this->decisionMode = null;
+        $this->decisionReason = '';
+
+        session()->flash('status', 'Course approved and published. The creator was notified by email.');
+    }
+
+    public function reject(): void
+    {
+        $this->validate([
+            'decisionReason' => ['required', 'string', 'max:2000'],
+        ], [
+            'decisionReason.required' => 'A rejection reason is required so the creator knows what to fix.',
+        ]);
+
+        $course = $this->course->fresh();
+
+        \Illuminate\Support\Facades\Gate::authorize('update', $course);
+
+        app(CourseModeration::class)->reject($course, auth()->user(), $this->decisionReason);
+
+        $this->course = $course->fresh();
+        $this->decisionMode = null;
+        $this->decisionReason = '';
+
+        session()->flash('status', 'Course rejected. The creator can revise and resubmit it.');
+    }
+
+    public function requestChanges(): void
+    {
+        $this->validate([
+            'decisionReason' => ['required', 'string', 'max:2000'],
+        ], [
+            'decisionReason.required' => 'Feedback is required so the creator knows what to improve.',
+        ]);
+
+        $course = $this->course->fresh();
+
+        \Illuminate\Support\Facades\Gate::authorize('update', $course);
+
+        app(CourseModeration::class)->requestChanges($course, auth()->user(), $this->decisionReason);
+
+        $this->course = $course->fresh();
+        $this->decisionMode = null;
+        $this->decisionReason = '';
+
+        session()->flash('status', 'Changes requested. The creator can update and resubmit the course.');
+    }
+
+    // ---------- suspension ----------
 
     public function startSuspend(): void
     {
@@ -43,6 +122,8 @@ class Show extends Component
             'suspension_reason' => $this->suspendReason,
         ])->save();
 
+        \App\Services\CresciasNotifier::courseSuspended($course, $this->suspendReason);
+
         $this->course = $course->fresh();
         $this->confirmingSuspension = false;
         $this->suspendReason = null;
@@ -66,7 +147,9 @@ class Show extends Component
     public function render()
     {
         $course = $this->course->fresh()->load([
-            'creator:id,name,email',
+            'creator:id,user_id,name,email',
+            'creator.user:id,email',
+            'reviewer:id,name',
             'modules' => fn ($q) => $q->orderBy('order'),
             'modules.lessons' => fn ($q) => $q->orderBy('order'),
             'modules.lessons.cells',
@@ -83,9 +166,16 @@ class Show extends Component
         $lessonCount = $course->modules->pluck('lessons')->flatten()->count();
         $cellCount = $course->modules->pluck('lessons')->flatten()->pluck('cells')->flatten()->count();
 
+        $creatorEmail = strtolower((string) ($course->creator?->email ?: $course->creator?->user?->email));
+
+        $isSelfLinked = $course->creator !== null && (
+            (int) $course->creator->user_id === (int) auth()->id()
+            || ($creatorEmail !== '' && $creatorEmail === strtolower((string) auth()->user()->email))
+        );
+
         return view('livewire.admin.courses.show', compact(
             'course', 'enrollmentCount', 'revenue', 'reviewsCount', 'averageRating',
-            'moduleCount', 'lessonCount', 'cellCount'
+            'moduleCount', 'lessonCount', 'cellCount', 'isSelfLinked'
         ))->layout('components.layouts.admin', ['title' => 'Course — '.$course->name]);
     }
 }

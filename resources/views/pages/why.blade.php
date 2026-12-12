@@ -1,4 +1,4 @@
-<x-layouts.public title="Why Choose Us">
+<x-layouts.public title="Why Choose Us" description="Why learners and educators choose Crescias for practical, expert-led online courses.">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div class="grid lg:grid-cols-[1.2fr_1fr] gap-8 lg:gap-12 items-start">
             <div>

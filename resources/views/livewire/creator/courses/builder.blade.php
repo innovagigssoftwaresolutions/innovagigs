@@ -8,13 +8,13 @@
                 <p class="ig-meta mt-1 text-[12.5px] font-mono">/courses/{{ $course->slug }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span class="ig-chip {{ $course->published ? 'is-green' : '' }}">
-                    {{ $course->published ? 'Published' : 'Draft' }}
+                <span class="ig-chip {{ $course->statusTone() === 'success' ? 'is-green' : '' }}">
+                    {{ $course->statusLabel() }}
                 </span>
-                @if($course->published)
+                @if($course->isVisible())
                     <a href="{{ route('course.show', $course->slug) }}" class="ig-btn ig-btn-ghost" style="font-size: 12.5px; min-height: 38px;">Preview Course</a>
                 @else
-                    <span class="ig-meta text-[12px]">Preview unlocks after publishing — use each lesson's Preview meanwhile.</span>
+                    <span class="ig-meta text-[12px]">Public preview unlocks after an administrator approves the course.</span>
                 @endif
             </div>
         </div>
@@ -24,6 +24,38 @@
         <div class="rounded-xl border px-4 py-3 text-[13.5px] font-semibold" style="border-color: #bbf7d0; background: #f0fdf4; color: #15803d;" role="status">
             {{ session('status') }}
         </div>
+    @endif
+
+    @error('course')
+        <div class="rounded-xl border px-4 py-3 text-[13.5px] font-semibold" style="border-color: #fecaca; background: #fef2f2; color: #b91c1c;" role="alert">
+            {{ $message }}
+        </div>
+    @enderror
+
+    @if($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW)
+        <div class="rounded-xl border px-4 py-3 text-[13.5px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;" role="status">
+            <strong>Awaiting approval.</strong> An administrator is reviewing your course. It is not public yet. Editing the course now cancels this submission and returns it to draft, so no one reviews stale content.
+        </div>
+    @elseif($course->moderation_status === \App\Models\Course::STATUS_UNPUBLISHED_CHANGES)
+        <div class="rounded-xl border px-4 py-3 text-[13.5px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;" role="status">
+            <strong>Updates pending review.</strong> You changed an approved course, so it has been withdrawn from public discovery until the new version is approved. Existing learners keep access.
+        </div>
+    @elseif($course->moderation_status === \App\Models\Course::STATUS_REJECTED)
+        @if($course->rejection_reason)
+            <div class="rounded-xl border px-4 py-3 text-[13.5px]" style="border-color: #fecaca; background: #fef2f2; color: #991b1b;" role="alert">
+                <strong>This course was not approved.</strong>
+                <p class="mt-1 whitespace-pre-line break-words">{{ $course->rejection_reason }}</p>
+                <p class="mt-2">Make the requested changes, then submit it for review again.</p>
+            </div>
+        @endif
+    @elseif($course->moderation_status === \App\Models\Course::STATUS_CHANGES_REQUESTED)
+        @if($course->moderation_note)
+            <div class="rounded-xl border px-4 py-3 text-[13.5px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;" role="alert">
+                <strong>Changes requested.</strong>
+                <p class="mt-1 whitespace-pre-line break-words">{{ $course->moderation_note }}</p>
+                <p class="mt-2">Update the course, then submit it for review again.</p>
+            </div>
+        @endif
     @endif
 
     {{-- Basics --}}
@@ -189,15 +221,21 @@
             @endforeach
         </ul>
         <div class="flex flex-wrap gap-2.5 mt-4">
-            @if($course->published)
+            @if($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW)
+                <span class="ig-btn ig-btn-ghost" style="font-size: 13px; min-height: 40px; opacity: .75; cursor: default;">Awaiting administrator review</span>
+            @elseif($course->isVisible())
                 <a href="{{ route('course.show', $course->slug) }}" class="ig-btn ig-btn-ghost" style="font-size: 13px; min-height: 40px;">Preview Course</a>
                 <button wire:click="unpublish" wire:loading.attr="disabled" wire:target="unpublish" class="ig-btn ig-btn-ghost" style="font-size: 13px; min-height: 40px; color:#a16207;">
-                    <span wire:loading.remove wire:target="unpublish">Move back to draft</span><span wire:loading wire:target="unpublish">Saving…</span>
+                    <span wire:loading.remove wire:target="unpublish">Withdraw from public view</span><span wire:loading wire:target="unpublish">Saving…</span>
                 </button>
             @else
-                <button wire:click="publish" wire:loading.attr="disabled" wire:target="publish" class="ig-btn ig-btn-primary" style="font-size: 13px; min-height: 40px; background:#15803d;">
-                    <span wire:loading.remove wire:target="publish">Publish Course</span><span wire:loading wire:target="publish">Publishing…</span>
+                <button wire:click="submitForReview" wire:loading.attr="disabled" wire:target="submitForReview" class="ig-btn ig-btn-primary" style="font-size: 13px; min-height: 40px; background:#15803d;">
+                    <span wire:loading.remove wire:target="submitForReview">
+                        {{ in_array($course->moderation_status, [\App\Models\Course::STATUS_REJECTED, \App\Models\Course::STATUS_CHANGES_REQUESTED, \App\Models\Course::STATUS_UNPUBLISHED_CHANGES], true) ? 'Resubmit for Review' : 'Submit for Review' }}
+                    </span>
+                    <span wire:loading wire:target="submitForReview">Submitting…</span>
                 </button>
+                <span class="ig-meta text-[12px] self-center">An administrator reviews the course before it becomes public.</span>
             @endif
         </div>
     </section>

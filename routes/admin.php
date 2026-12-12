@@ -27,6 +27,7 @@ Route::prefix('admin')->name('admin.')->middleware(['admin'])->group(function ()
 
     // Courses + content moderation
     Route::get('courses', \App\Livewire\Admin\Courses\Index::class)->name('courses.index');
+    Route::get('courses/{course}/preview/{lesson?}', \App\Livewire\Admin\Courses\Preview::class)->name('courses.preview');
     Route::get('courses/{course}', \App\Livewire\Admin\Courses\Show::class)->name('courses.show');
 
     // Commerce (enrollments are the purchase/order records)

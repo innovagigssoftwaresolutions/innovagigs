@@ -1,2 +1,15 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /creator
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /checkout
+Disallow: /verify-email
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /confirm-password
+Allow: /
+
+Sitemap: https://crescias.com/sitemap.xml

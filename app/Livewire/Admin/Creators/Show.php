@@ -86,6 +86,8 @@ class Show extends Component
             'suspension_reason' => $this->suspendReason,
         ])->save();
 
+        \App\Services\CresciasNotifier::accountSuspended($user, 'creator account', $this->suspendReason);
+
         // Explicit choice only: suspend published content as well, or creator only.
         // Auto-suspended courses are tagged so unsuspension restores ONLY those —
         // content an admin suspended independently is never auto-republished.
@@ -116,6 +118,7 @@ class Show extends Component
 
         if ($user && $mayTouchUser && ! $user->isPrimaryAdmin() && $user->id !== auth()->id()) {
             $user->forceFill(['suspended_at' => null, 'suspension_reason' => null])->save();
+            \App\Services\CresciasNotifier::accountRestored($user, 'creator account');
         }
 
         // Restore ONLY content auto-suspended with this creator (tagged reason).

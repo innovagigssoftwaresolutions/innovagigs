@@ -10,6 +10,24 @@ class Course extends Model
 {
     use HasFactory;
 
+    // Course moderation lifecycle. `published` remains the public visibility
+    // flag (legacy compatibility); moderation_status records the review state.
+    public const STATUS_DRAFT = 'draft';
+    public const STATUS_PENDING_REVIEW = 'pending_review';
+    public const STATUS_CHANGES_REQUESTED = 'changes_requested';
+    public const STATUS_REJECTED = 'rejected';
+    public const STATUS_PUBLISHED = 'published';
+    public const STATUS_UNPUBLISHED_CHANGES = 'unpublished_changes';
+
+    public const MODERATION_STATUSES = [
+        self::STATUS_DRAFT,
+        self::STATUS_PENDING_REVIEW,
+        self::STATUS_CHANGES_REQUESTED,
+        self::STATUS_REJECTED,
+        self::STATUS_PUBLISHED,
+        self::STATUS_UNPUBLISHED_CHANGES,
+    ];
+
     protected $fillable = [
         'creator_id',
         'career_id',
@@ -22,6 +40,14 @@ class Course extends Model
         'version',
         'parent_course_id',
         'published',
+        'moderation_status',
+        'submitted_at',
+        'approved_at',
+        'reviewed_at',
+        'reviewed_by',
+        'moderation_note',
+        'rejection_reason',
+        'content_hash',
         'suspended_at',
         'suspension_reason',
         'meta'
@@ -29,8 +55,32 @@ class Course extends Model
 
     protected $casts = [
         'meta' => 'array',
+        'published' => 'boolean',
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'reviewed_at' => 'datetime',
         'suspended_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Backward compatibility for direct/legacy creation (seeders, imports,
+        // internal tools): a course explicitly created as published is
+        // treated as already approved. Normal creator flow always creates
+        // drafts with published=false and submits through the moderation
+        // service — it cannot reach the public flag directly.
+        static::creating(function (Course $course) {
+            if (empty($course->moderation_status)) {
+                $course->moderation_status = $course->published
+                    ? self::STATUS_PUBLISHED
+                    : self::STATUS_DRAFT;
+            }
+
+            if ($course->moderation_status === self::STATUS_PUBLISHED && $course->published) {
+                $course->approved_at ??= now();
+            }
+        });
+    }
 
     // Moderation helpers (safe state changes — never deletes).
     public function isSuspended(): bool
@@ -38,10 +88,32 @@ class Course extends Model
         return $this->suspended_at !== null;
     }
 
-    /** Publicly purchasable/visible: published AND not suspended. */
+    /** Publicly purchasable/visible: approved, published AND not suspended. */
     public function isVisible(): bool
     {
-        return (bool) $this->published && $this->suspended_at === null;
+        return (bool) $this->published
+            && $this->moderation_status === self::STATUS_PUBLISHED
+            && $this->suspended_at === null;
+    }
+
+    public function isPendingReview(): bool
+    {
+        return $this->moderation_status === self::STATUS_PENDING_REVIEW;
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->moderation_status === self::STATUS_PUBLISHED;
+    }
+
+    public function needsResubmission(): bool
+    {
+        return in_array($this->moderation_status, [
+            self::STATUS_DRAFT,
+            self::STATUS_CHANGES_REQUESTED,
+            self::STATUS_REJECTED,
+            self::STATUS_UNPUBLISHED_CHANGES,
+        ], true);
     }
 
     public function statusLabel(): string
@@ -50,7 +122,31 @@ class Course extends Model
             return 'Suspended';
         }
 
-        return $this->published ? 'Published' : 'Draft';
+        return match ($this->moderation_status) {
+            self::STATUS_PENDING_REVIEW => 'Pending review',
+            self::STATUS_CHANGES_REQUESTED => 'Changes requested',
+            self::STATUS_REJECTED => 'Rejected',
+            self::STATUS_PUBLISHED => 'Published',
+            self::STATUS_UNPUBLISHED_CHANGES => 'Updates pending review',
+            default => 'Draft',
+        };
+    }
+
+    /** UI tone token used by the existing Crescias badge styles. */
+    public function statusTone(): string
+    {
+        if ($this->isSuspended()) {
+            return 'danger';
+        }
+
+        return match ($this->moderation_status) {
+            self::STATUS_PENDING_REVIEW => 'warning',
+            self::STATUS_CHANGES_REQUESTED => 'warning',
+            self::STATUS_REJECTED => 'danger',
+            self::STATUS_PUBLISHED => 'success',
+            self::STATUS_UNPUBLISHED_CHANGES => 'warning',
+            default => 'neutral',
+        };
     }
 
     public function scopeNotSuspended($query)
@@ -60,7 +156,68 @@ class Course extends Model
 
     public function scopeVisible($query)
     {
-        return $query->where('published', true)->whereNull('suspended_at');
+        return $query
+            ->where('published', true)
+            ->where('moderation_status', self::STATUS_PUBLISHED)
+            ->whereNull('suspended_at');
+    }
+
+    public function scopePendingReview($query)
+    {
+        return $query->where('moderation_status', self::STATUS_PENDING_REVIEW);
+    }
+
+    public function scopeAwaitingModeration($query)
+    {
+        return $query->where('moderation_status', self::STATUS_PENDING_REVIEW);
+    }
+
+    /**
+     * Deterministic fingerprint of the content an administrator reviewed.
+     * Used for auditing and to make later substantial edits detectable.
+     */
+    public function computeContentHash(): string
+    {
+        $modules = $this->modules()
+            ->with(['lessons.cells'])
+            ->orderBy('order')->orderBy('id')
+            ->get()
+            ->map(function (Module $module) {
+                return [
+                    'title' => $module->title,
+                    'order' => (int) $module->order,
+                    'published' => (bool) $module->published,
+                    'lessons' => $module->lessons->map(function (Lesson $lesson) {
+                        return [
+                            'title' => $lesson->title,
+                            'order' => (int) $lesson->order,
+                            'published' => (bool) $lesson->published,
+                            'content' => $lesson->content,
+                            'content_type' => $lesson->content_type,
+                            'attachments' => $lesson->attachments,
+                            'cells' => $lesson->cells->map(fn (LessonCell $cell) => [
+                                'type' => $cell->type,
+                                'content' => $cell->content,
+                                'sort_order' => (int) $cell->sort_order,
+                            ])->values()->all(),
+                        ];
+                    })->values()->all(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $payload = [
+            'name' => $this->name,
+            'description' => $this->description,
+            'thumbnail' => $this->thumbnail,
+            'price' => (string) $this->price,
+            'version' => $this->version,
+            'meta' => $this->meta,
+            'modules' => $modules,
+        ];
+
+        return hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '');
     }
 
     // Relations
@@ -99,5 +256,10 @@ class Course extends Model
             'name' => 'Guest Instructor',
             'avatar' => null
         ]);
+    }
+
+    public function reviewer()
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

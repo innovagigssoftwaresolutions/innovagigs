@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Course;
+use App\Services\CourseModeration;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -14,6 +15,14 @@ class CourseObserver
     public function saved(Course $course): void
     {
         $this->flush();
+
+        // Course-level fields are part of the moderated content. A creator
+        // editing a live course withdraws it from public discovery until an
+        // administrator approves the new version.
+        if (! $course->wasRecentlyCreated
+            && $course->wasChanged(['name', 'description', 'thumbnail', 'price', 'version', 'meta'])) {
+            CourseModeration::syncContentState($course);
+        }
     }
 
     public function deleted(Course $course): void

@@ -1,4 +1,4 @@
-<x-layouts.public title="FAQ">
+<x-layouts.public title="FAQ" description="Answers to common questions about Crescias accounts, courses, enrolment and educator applications.">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <p class="ig-eyebrow text-[11px]">Help</p>
         <h1 class="ig-display text-[28px] sm:text-[34px] mt-1.5">Frequently asked questions.</h1>

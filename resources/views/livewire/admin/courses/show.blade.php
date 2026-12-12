@@ -7,10 +7,13 @@
                 <h1 class="ig-display text-[22px] sm:text-[26px] break-words">{{ $course->name }}</h1>
                 <p class="ig-meta mt-1 text-[13px] break-words">by {{ $course->creator->name ?? '—' }} · {{ $course->slug }}</p>
             </div>
-            <span class="inline-block px-3 py-1.5 rounded-full text-[12.5px] font-bold shrink-0"
-                style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->published) background:#dcfce7; color:#15803d; @else background:#f1f5f9; color: var(--ig-muted); @endif">
-                {{ $course->statusLabel() }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('admin.courses.preview', $course) }}" class="ig-btn ig-btn-ghost" style="min-height: 38px; font-size: 12.5px;">Preview as learner</a>
+                <span class="inline-block px-3 py-1.5 rounded-full text-[12.5px] font-bold"
+                    style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->isVisible()) background:#dcfce7; color:#15803d; @elseif($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW) background:#fef3c7; color:#92400e; @elseif($course->moderation_status === \App\Models\Course::STATUS_REJECTED) background:#fee2e2; color:#b91c1c; @else background:#f1f5f9; color: var(--ig-muted); @endif">
+                    {{ $course->statusLabel() }}
+                </span>
+            </div>
         </header>
 
         @if (session('status'))
@@ -35,6 +38,11 @@
                 <div><dt class="ig-meta text-[12px]">Version</dt><dd class="font-bold break-words">{{ $course->version ?? '—' }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Created</dt><dd class="font-bold">{{ $course->created_at->format('M d, Y') }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Last updated</dt><dd class="font-bold">{{ $course->updated_at->format('M d, Y') }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Moderation status</dt><dd class="font-bold">{{ $course->statusLabel() }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Submitted</dt><dd class="font-bold">{{ $course->submitted_at?->format('M d, Y H:i') ?? '—' }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Approved</dt><dd class="font-bold">{{ $course->approved_at?->format('M d, Y H:i') ?? '—' }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Last reviewed</dt><dd class="font-bold">{{ $course->reviewed_at?->format('M d, Y H:i') ?? '—' }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Reviewed by</dt><dd class="font-bold break-words">{{ $course->reviewer?->name ?? '—' }}</dd></div>
                 @if ($course->suspended_at)
                     <div><dt class="ig-meta text-[12px]">Suspended at</dt><dd class="font-bold">{{ $course->suspended_at->format('M d, Y H:i') }}</dd></div>
                     <div class="min-w-0"><dt class="ig-meta text-[12px]">Suspension reason</dt><dd class="font-bold break-words">{{ $course->suspension_reason ?: '—' }}</dd></div>
@@ -74,9 +82,72 @@
             @endif
         </section>
 
-        {{-- Moderation --}}
+        {{-- Review & approval --}}
+        <section aria-label="Course review" class="ig-card p-5 min-w-0">
+            <h2 class="ig-h2 text-[16px] mb-1">Review &amp; approval</h2>
+            <p class="ig-meta text-[12.5px] mb-4">
+                Inspect every module, lesson and material with “Preview as learner” before deciding.
+                Approval publishes the course and emails the creator; rejection and change requests keep it private.
+            </p>
+
+            @if ($isSelfLinked)
+                <div class="rounded-xl border px-4 py-3 text-[13px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;">
+                    This course is linked to your own account, so you cannot approve or reject it. Another administrator must review it.
+                </div>
+            @else
+                @if ($course->moderation_status === \App\Models\Course::STATUS_PENDING_REVIEW)
+                    <div class="rounded-lg border px-4 py-3 text-[13px] mb-3" style="border-color: #fde68a; background: #fffbeb; color: #92400e;">
+                        Submitted {{ $course->submitted_at?->diffForHumans() ?? 'recently' }} and waiting for a decision.
+                    </div>
+                @endif
+
+                @if ($decisionMode)
+                    <div class="space-y-3 max-w-2xl">
+                        <label class="block text-[13px] font-bold" style="color: var(--ig-ink);">
+                            {{ $decisionMode === 'reject' ? 'Rejection reason (sent to the creator)' : 'Requested changes (sent to the creator)' }}
+                            <textarea wire:model="decisionReason" rows="4" maxlength="2000"
+                                placeholder="{{ $decisionMode === 'reject' ? 'e.g. The course contains unlicensed copyrighted material.' : 'e.g. Please add learning objectives and fix the broken quiz question.' }}"
+                                class="mt-1.5 w-full rounded-lg border px-3.5 py-2.5 text-[14px] font-normal" style="border-color: var(--ig-line); background: #fff;"></textarea>
+                        </label>
+                        @error('decisionReason') <p class="text-[12.5px] break-words" style="color: #dc2626;">{{ $message }}</p> @enderror
+                        <div class="flex flex-wrap gap-2">
+                            <button wire:click="{{ $decisionMode === 'reject' ? 'reject' : 'requestChanges' }}" wire:loading.attr="disabled"
+                                class="ig-btn" style="min-height: 40px; font-size: 13.5px; background: {{ $decisionMode === 'reject' ? '#b91c1c' : '#15803d' }}; color: #fff;">
+                                {{ $decisionMode === 'reject' ? 'Confirm rejection' : 'Send change request' }}
+                            </button>
+                            <button wire:click="cancelDecision" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13.5px;">Cancel</button>
+                        </div>
+                    </div>
+                @else
+                    <div class="flex flex-wrap gap-2">
+                        @unless ($course->isVisible())
+                            <button wire:click="approve" wire:confirm="Approve and publish this course? The creator will be notified by email."
+                                class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13.5px; background: #15803d;">
+                                Approve &amp; publish
+                            </button>
+                        @endunless
+                        <button wire:click="startDecision('changes')" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13.5px;">Request changes</button>
+                        <button wire:click="startDecision('reject')" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13.5px; color: #b91c1c;">Reject</button>
+                    </div>
+                @endif
+            @endif
+
+            @if ($course->moderation_status === \App\Models\Course::STATUS_REJECTED && $course->rejection_reason)
+                <div class="mt-4 rounded-lg border px-4 py-3 text-[13px]" style="border-color: #fecaca; background: #fef2f2; color: #991b1b;">
+                    <p class="font-bold">Rejection reason</p>
+                    <p class="mt-1 whitespace-pre-line break-words">{{ $course->rejection_reason }}</p>
+                </div>
+            @elseif ($course->moderation_note)
+                <div class="mt-4 rounded-lg border px-4 py-3 text-[13px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;">
+                    <p class="font-bold">Latest feedback</p>
+                    <p class="mt-1 whitespace-pre-line break-words">{{ $course->moderation_note }}</p>
+                </div>
+            @endif
+        </section>
+
+        {{-- Suspension --}}
         <section aria-label="Content moderation" class="ig-card p-5 min-w-0">
-            <h2 class="ig-h2 text-[16px] mb-1">Moderation</h2>
+            <h2 class="ig-h2 text-[16px] mb-1">Suspension</h2>
             <p class="ig-meta text-[12.5px] mb-4">A suspended course is hidden publicly and cannot be purchased. The creator still sees it marked as suspended. Nothing is deleted.</p>
             @if ($course->suspended_at)
                 <button wire:click="restore" wire:confirm="Restore this course to its previous state?"

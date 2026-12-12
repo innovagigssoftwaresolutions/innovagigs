@@ -1,4 +1,4 @@
-<x-layouts.public title="For Organisations">
+<x-layouts.public title="For Organisations" description="Partner with Crescias to deliver structured, practical learning for your organisation.">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div class="max-w-2xl">
             <p class="ig-eyebrow text-[11px]">For schools & learning organisations</p>

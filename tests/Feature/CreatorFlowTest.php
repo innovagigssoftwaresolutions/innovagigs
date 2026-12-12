@@ -18,6 +18,7 @@ use App\Models\Answer;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\User;
+use App\Services\CourseModeration;
 use App\Support\LessonHtml;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -592,7 +593,7 @@ test('educator can add audio and titled external resources with safe URLs', func
         ->assertHasErrors('form.url');
 });
 
-test('published course becomes visible on the public marketplace', function () {
+test('course is only publicly visible after an administrator approves the submission', function () {
     $creator = makeCreator('publish.edu@example.com');
     $profile = Creators::where('email', 'publish.edu@example.com')->first();
     $course = Course::create([
@@ -606,13 +607,28 @@ test('published course becomes visible on the public marketplace', function () {
     ]);
     $lesson->cells()->create(['type' => 'text', 'content' => ['html' => '<p>Hi</p>'], 'sort_order' => 1]);
 
-    // Draft is hidden from the marketplace
+    // Draft is hidden from the marketplace.
     $this->get(route('courses'))->assertDontSee('Publish Me');
 
+    // "Publish" now submits for review; it never publishes directly.
     Livewire::actingAs($creator)->test(CourseBuilder::class, ['course' => $course])
         ->call('publish');
 
-    expect((bool) $course->fresh()->published)->toBeTrue();
+    $course->refresh();
+    expect($course->published)->toBeFalse()
+        ->and($course->moderation_status)->toBe(Course::STATUS_PENDING_REVIEW);
+
+    $this->get(route('courses'))->assertDontSee('Publish Me');
+
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin'])->save();
+
+    app(CourseModeration::class)->approve($course->fresh(), $admin->fresh());
+
+    $course->refresh();
+    expect($course->published)->toBeTrue()
+        ->and($course->moderation_status)->toBe(Course::STATUS_PUBLISHED);
+
     $this->get(route('courses'))->assertSee('Publish Me');
     $this->get(route('course.show', 'publish-me-course'))->assertOk()->assertSee('Publish Me');
 });

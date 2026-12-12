@@ -30,6 +30,7 @@ class EducatorApplicationApproved extends Mailable implements ShouldQueue
     {
         return new Content(
             view: 'emails.educator.approved',
+            text: 'emails.educator.approved-text',
         );
     }
 }

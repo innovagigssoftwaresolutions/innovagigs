@@ -116,6 +116,37 @@ Route::view('privacy', 'pages.privacy')->name('privacy');
 Route::view('become-educator', 'pages.educator')->name('educator');
 Route::view('become-educator/register', 'pages.educator-register')->name('educator.register');
 Route::view('organisations', 'pages.organisations')->name('organisations');
+Route::view('contact', 'pages.contact')->name('contact');
+
+// Public sitemap: only indexable pages and approved, non-suspended courses.
+Route::get('sitemap.xml', function () {
+    $pages = [
+        ['loc' => \App\Support\Seo::url('/'), 'changefreq' => 'daily', 'priority' => '1.0'],
+        ['loc' => \App\Support\Seo::url('/courses'), 'changefreq' => 'daily', 'priority' => '0.9'],
+        ['loc' => \App\Support\Seo::url('/why-choose-us'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+        ['loc' => \App\Support\Seo::url('/faq'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+        ['loc' => \App\Support\Seo::url('/become-educator'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+        ['loc' => \App\Support\Seo::url('/organisations'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+        ['loc' => \App\Support\Seo::url('/contact'), 'changefreq' => 'yearly', 'priority' => '0.5'],
+        ['loc' => \App\Support\Seo::url('/terms'), 'changefreq' => 'yearly', 'priority' => '0.3'],
+        ['loc' => \App\Support\Seo::url('/privacy'), 'changefreq' => 'yearly', 'priority' => '0.3'],
+    ];
+
+    $courses = \App\Models\Course::visible()
+        ->latest('updated_at')
+        ->get(['slug', 'updated_at'])
+        ->map(fn ($course) => [
+            'loc' => \App\Support\Seo::courseUrl($course),
+            'lastmod' => $course->updated_at?->toAtomString(),
+            'changefreq' => 'weekly',
+            'priority' => '0.8',
+        ])
+        ->all();
+
+    return response()
+        ->view('sitemap', ['pages' => $pages, 'courses' => $courses])
+        ->header('Content-Type', 'application/xml; charset=UTF-8');
+})->name('sitemap');
 
 // Buy entry: preserves purchase intent across login/register, then hands to checkout.
 // Suspended courses are never purchasable.

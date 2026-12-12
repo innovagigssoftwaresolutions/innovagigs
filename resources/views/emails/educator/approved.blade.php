@@ -1,18 +1,67 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <h2 style="font-size: 20px; margin-bottom: 8px;">Congratulations, {{ $application->name }} 🎉</h2>
-    <p>Your application to become an educator on <strong>Crescias</strong> has been <strong>approved</strong>.</p>
-    <p>Here are your creator login credentials:</p>
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin: 16px 0;">
-        <p style="margin: 4px 0;"><strong>Creator Login:</strong> <a href="{{ route('creator.login') }}">{{ route('creator.login') }}</a></p>
-        <p style="margin: 4px 0;"><strong>Email:</strong> {{ $application->email }}</p>
-        <p style="margin: 4px 0;"><strong>Temporary Password:</strong> <code style="background: #eef2ff; padding: 2px 8px; border-radius: 4px; font-size: 15px;">{{ $temporaryPassword }}</code></p>
-    </div>
-    <p style="margin: 24px 0;">
-        <a href="{{ route('creator.login') }}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: bold; font-size: 14px;">Login to Creator Dashboard</a>
+@php
+    $green = '#15803d';
+    $greenDark = '#166534';
+    $ink = '#15241b';
+    $muted = '#5d6b62';
+    $line = '#e3eee7';
+    $soft = '#f3faf5';
+    $loginUrl = route('creator.login');
+@endphp
+
+<x-emails.layout preheader="Your Crescias educator application has been approved." title="Application approved">
+    <p style="margin:0 0 10px; font-size:11px; line-height:16px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:{{ $green }};">
+        Educator application
     </p>
-    <p style="color: #b45309; font-size: 14px;"><strong>Please change your password after your first login</strong> (Account → Password). This temporary password is for your first sign-in only.</p>
-    <p style="color: #6b7280; font-size: 14px;">— The Crescias Team</p>
-</body>
-</html>
+
+    <p style="margin:0 0 18px; font-size:15px; line-height:24px; color:{{ $muted }};">
+        Hello {{ $application->name }},
+    </p>
+
+    <h1 style="margin:0 0 14px; font-size:24px; line-height:32px; font-weight:800; letter-spacing:-0.02em; color:{{ $ink }};">
+        Your application has been approved
+    </h1>
+
+    <p style="margin:0 0 22px; font-size:15px; line-height:25px; color:{{ $muted }};">
+        Welcome to the Crescias educator community. Your creator workspace is ready, and you can begin building courses right away.
+    </p>
+
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
+        style="background:{{ $soft }}; border:1px solid {{ $line }}; border-radius:12px; margin:0 0 24px;">
+        <tr>
+            <td style="padding:18px 20px;">
+                <p style="margin:0 0 12px; font-size:13px; line-height:20px; color:{{ $muted }};">
+                    <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Creator login</span>
+                    <span style="display:block; margin-top:2px; font-size:14px; line-height:21px; color:{{ $ink }}; font-weight:600; word-break:break-word;">{{ $loginUrl }}</span>
+                </p>
+                <p style="margin:0 0 12px; font-size:13px; line-height:20px; color:{{ $muted }};">
+                    <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Email</span>
+                    <span style="display:block; margin-top:2px; font-size:14px; line-height:21px; color:{{ $ink }}; font-weight:600; word-break:break-word;">{{ $application->email }}</span>
+                </p>
+                <p style="margin:0; font-size:13px; line-height:20px; color:{{ $muted }};">
+                    <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Temporary password</span>
+                    <span style="display:block; margin-top:2px; font-size:15px; line-height:22px; color:{{ $ink }}; font-weight:800; font-family:Consolas, 'Courier New', monospace; word-break:break-all;">{{ $temporaryPassword }}</span>
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+        <tr>
+            <td align="center" style="border-radius:10px; background:{{ $green }};">
+                <a href="{{ $loginUrl }}"
+                    style="display:inline-block; padding:13px 26px; font-size:14px; line-height:20px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:10px;">
+                    Sign in to your creator dashboard
+                </a>
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:0 0 14px; font-size:14px; line-height:23px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 16px;">
+        <strong>Please change your password after your first sign-in.</strong> This temporary password is for your first sign-in only.
+    </p>
+
+    <p style="margin:22px 0 0; padding-top:20px; border-top:1px solid {{ $line }}; font-size:14px; line-height:22px; color:{{ $muted }};">
+        Warm regards,<br>
+        <span style="font-weight:700; color:{{ $ink }};">The Crescias Team</span>
+    </p>
+</x-emails.layout>

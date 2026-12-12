@@ -69,6 +69,8 @@ class Show extends Component
             'suspension_reason' => $this->suspendReason,
         ])->save();
 
+        \App\Services\CresciasNotifier::accountSuspended($target, 'account', $this->suspendReason);
+
         $this->customer = $target->fresh();
         $this->confirmingSuspension = false;
         $this->suspendReason = null;
@@ -90,6 +92,8 @@ class Show extends Component
         }
 
         $target->forceFill(['suspended_at' => null, 'suspension_reason' => null])->save();
+
+        \App\Services\CresciasNotifier::accountRestored($target, 'account');
 
         $this->customer = $target->fresh();
 

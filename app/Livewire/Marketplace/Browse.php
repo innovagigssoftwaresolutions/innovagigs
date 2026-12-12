@@ -5,6 +5,7 @@ namespace App\Livewire\Marketplace;
 use App\Models\Course;
 use App\Models\Creators;
 use App\Support\PublicCourse;
+use App\Support\Seo;
 use Livewire\Component;
 
 class Browse extends Component
@@ -90,6 +91,11 @@ class Browse extends Component
     {
         return view('livewire.marketplace.browse', [
             'courses' => $this->courses,
-        ])->layout('components.layouts.public', ['title' => 'Courses']);
+        ])->layout('components.layouts.public', [
+            'title' => 'Courses',
+            'description' => 'Browse practical courses from Crescias educators and learning organisations. Learn at your own pace and grow your skills.',
+            'canonical' => Seo::url('/courses'),
+            'robots' => 'index, follow',
+        ]);
     }
 }

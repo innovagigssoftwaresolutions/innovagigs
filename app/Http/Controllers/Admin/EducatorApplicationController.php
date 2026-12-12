@@ -94,7 +94,7 @@ class EducatorApplicationController extends Controller
 
         // Queued (ShouldQueue mailable): approval must not 500 if SMTP is slow/down.
         try {
-            Mail::to($application->email)->queue(new EducatorApplicationApproved($application, $temporaryPassword));
+            Mail::to($application->email)->queue((new EducatorApplicationApproved($application, $temporaryPassword))->afterCommit());
         } catch (\Throwable $e) {
             report($e);
         }
@@ -122,7 +122,7 @@ class EducatorApplicationController extends Controller
 
         // Queued: rejection must not 500 if SMTP is slow/down.
         try {
-            Mail::to($application->email)->queue(new EducatorApplicationRejected($application));
+            Mail::to($application->email)->queue((new EducatorApplicationRejected($application))->afterCommit());
         } catch (\Throwable $e) {
             report($e);
         }

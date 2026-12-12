@@ -7,6 +7,7 @@ use App\Models\CourseReviews;
 use App\Models\Enrollment;
 use App\Models\LessonProgress;
 use App\Support\PublicCourse;
+use App\Support\Seo;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -213,7 +214,23 @@ class CoursePage extends Component
 
     public function render()
     {
+        $isPublic = $this->course->isVisible();
+
+        if ($isPublic) {
+            $this->course->setAttribute('rating_avg', $this->averageRating);
+            $this->course->setAttribute('review_count', $this->reviewsCount);
+        }
+
         return view('livewire.marketplace.course-page')
-            ->layout('components.layouts.public', ['title' => $this->course->name]);
+            ->layout('components.layouts.public', [
+                'title' => $this->course->name,
+                'description' => $this->course->description,
+                'canonical' => Seo::courseUrl($this->course),
+                'ogImage' => $this->course->thumbnail,
+                'ogImageAlt' => $this->course->name,
+                'ogType' => 'article',
+                'robots' => $isPublic ? 'index, follow' : 'noindex, nofollow',
+                'structuredData' => $isPublic ? Seo::courseStructuredData($this->course) : null,
+            ]);
     }
 }

@@ -1,4 +1,4 @@
-<x-layouts.public title="Terms of Use">
+<x-layouts.public title="Terms of Use" description="Read the terms that govern the use of the Crescias learning platform.">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <p class="ig-eyebrow text-[11px]">Legal</p>
         <h1 class="ig-display text-[28px] sm:text-[34px] mt-1.5">Terms of Use.</h1>

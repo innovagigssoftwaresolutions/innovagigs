@@ -41,7 +41,9 @@ class ApplicationForm extends Component
             ]);
 
             // Queued: never block the form submit on SMTP latency.
-            Mail::to($existing->email)->queue(new EducatorApplicationReceived($existing));
+            Mail::to($existing->email)->queue((new EducatorApplicationReceived($existing))->afterCommit());
+
+            \App\Services\CresciasNotifier::newEducatorApplicationToAdmin($existing);
         }
 
         $this->submitted = true;
