@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Enrollment;
+use App\Notifications\QueuedResetPassword;
+use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Str;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
@@ -134,5 +136,21 @@ class User extends Authenticatable
     public function creatorProfile()
     {
         return $this->hasOne(Creators::class, 'user_id');
+    }
+
+    /**
+     * Queue account emails so a slow/unavailable mail server never blocks
+     * login, registration or password reset. Both notifications use the
+     * branded Crescias template registered in AppServiceProvider. They are
+     * queued after the surrounding DB transaction commits.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify((new QueuedVerifyEmail)->afterCommit());
+    }
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify((new QueuedResetPassword($token))->afterCommit());
     }
 }

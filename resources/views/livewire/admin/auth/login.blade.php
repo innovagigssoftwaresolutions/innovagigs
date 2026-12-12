@@ -10,7 +10,7 @@
             <div class="min-w-0">
                 <div class="flex items-center justify-between mb-1.5">
                     <label for="admin-password" class="block text-[13px] font-bold" style="color: var(--ig-ink);">Password</label>
-                    <a href="{{ route('password.request') }}" class="text-[12.5px] font-bold hover:underline" style="color: var(--ig-blue, #2563eb);">Forgot password?</a>
+                    <a href="{{ route('password.request', \App\Support\AccountContext::params(\App\Support\AccountContext::ADMIN)) }}" class="text-[12.5px] font-bold hover:underline" style="color: var(--ig-blue, #2563eb);">Forgot password?</a>
                 </div>
                 <input id="admin-password" type="password" wire:model="password" autocomplete="current-password" placeholder="••••••••"
                     class="w-full rounded-lg border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line); background: #fff;">

@@ -14,9 +14,14 @@ class EducatorApplicationApproved extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
     public function __construct(
         public EducatorApplication $application,
-        public string $temporaryPassword,
+        public ?string $temporaryPassword = null,
+        public bool $usedExistingPassword = false,
     ) {}
 
     public function envelope(): Envelope

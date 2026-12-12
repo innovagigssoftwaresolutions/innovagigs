@@ -25,6 +25,10 @@
         Our team is reviewing your details and will contact you as soon as a decision is made.
     </p>
 
+    <p style="margin:0 0 22px; font-size:14px; line-height:23px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 16px;">
+        <strong>Applying does not grant access to the creator workspace.</strong> You will only be able to create and publish courses after your application has been reviewed and approved.
+    </p>
+
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
         style="background:{{ $soft }}; border:1px solid {{ $line }}; border-radius:12px; margin:0 0 24px;">
         <tr>

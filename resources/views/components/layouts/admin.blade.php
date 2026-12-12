@@ -148,6 +148,9 @@
         </flux:header>
 
         <flux:main>
+            <div class="px-4 pt-4 sm:px-6">
+                @livewire('auth.verify-email-banner')
+            </div>
             {{ $slot }}
         </flux:main>
 

@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\EducatorApplication;
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Support\AccountContext;
 use App\Support\Seo;
 use Illuminate\Support\Facades\Mail;
 
@@ -37,26 +38,72 @@ class CresciasNotifier
         ));
     }
 
-    public static function loginAlert(User $user, ?string $ip = null): void
-    {
+    public static function loginAlert(
+        User $user,
+        ?string $ip = null,
+        ?string $device = null,
+        ?\DateTimeInterface $at = null,
+    ): void {
+        $account = AccountContext::forUser($user);
+        $at ??= now();
+        $ip = $ip ?: request()->ip();
+        $device = $device ?: self::deviceLabel(request()->userAgent());
+        $securityUrl = Seo::url(route(AccountContext::dashboardRoute($account), [], false));
+
         self::send($user->email, new CresciasMail(
             mailSubject: 'New sign-in to your Crescias account',
             recipientName: $user->name,
-            heading: 'New sign-in to your account',
-            intro: 'We noticed a sign-in to your Crescias account from a new location or network. If this was you, no action is needed.',
+            heading: 'Successful sign-in to your account',
+            intro: 'A successful sign-in to your Crescias account just occurred. If this was you, no action is needed.',
             details: [
-                'Time' => now()->format('M d, Y H:i').' UTC',
-                'IP address' => $ip ?: (string) request()->ip(),
+                'Account name' => $user->name,
                 'Account' => $user->email,
+                'Account type' => AccountContext::label($account),
+                'Date & time' => $at->format('M d, Y H:i').' UTC',
+                'IP address' => $ip ?: 'Not available',
+                'Device' => $device,
             ],
-            actionText: 'Review account security',
-            actionUrl: Seo::url('/settings/password'),
+            actionText: 'Open my dashboard',
+            actionUrl: $securityUrl,
             outro: [
-                'If you do not recognise this activity, reset your password immediately and contact support.',
+                'If you do not recognise this activity, reset your password immediately and contact Crescias support so we can help secure your account.',
+                'This email never contains your password, session token or any other authentication credentials.',
             ],
-            preheader: 'A new sign-in was detected on your Crescias account.',
+            preheader: 'A successful sign-in was detected on your Crescias account.',
             eyebrow: 'Account security',
         ));
+    }
+
+    /**
+     * A short, reliable description of the browser/platform that signed in.
+     * We intentionally avoid claiming a geographic location from an IP.
+     */
+    protected static function deviceLabel(?string $userAgent): string
+    {
+        if (! is_string($userAgent) || trim($userAgent) === '') {
+            return 'Unknown device';
+        }
+
+        $browser = match (true) {
+            str_contains($userAgent, 'Edg/') => 'Microsoft Edge',
+            str_contains($userAgent, 'OPR/'), str_contains($userAgent, 'Opera') => 'Opera',
+            str_contains($userAgent, 'Chrome/') => 'Chrome',
+            str_contains($userAgent, 'Firefox/') => 'Firefox',
+            str_contains($userAgent, 'Safari/') => 'Safari',
+            default => 'Browser',
+        };
+
+        $platform = match (true) {
+            str_contains($userAgent, 'iPhone') => 'iPhone',
+            str_contains($userAgent, 'iPad') => 'iPad',
+            str_contains($userAgent, 'Android') => 'Android',
+            str_contains($userAgent, 'Windows') => 'Windows',
+            str_contains($userAgent, 'Macintosh'), str_contains($userAgent, 'Mac OS') => 'macOS',
+            str_contains($userAgent, 'Linux') => 'Linux',
+            default => 'unknown device',
+        };
+
+        return $browser.' on '.$platform;
     }
 
     public static function passwordChanged(User $user): void

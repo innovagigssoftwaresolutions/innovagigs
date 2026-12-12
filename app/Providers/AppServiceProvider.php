@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Support\AccountContext;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,19 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(
             \Laravel\Fortify\Contracts\RegisterResponse::class,
             \App\Http\Responses\RegisterResponse::class
+        );
+
+        // Password reset must return educators/administrators to their own
+        // branded login page instead of the learner /login page.
+        $this->app->singleton(
+            \Laravel\Fortify\Contracts\PasswordResetResponse::class,
+            \App\Http\Responses\PasswordResetResponse::class
+        );
+
+        // After verifying an email, send each role back to its own workspace.
+        $this->app->singleton(
+            \Laravel\Fortify\Contracts\VerifyEmailResponse::class,
+            \App\Http\Responses\VerifyEmailResponse::class
         );
     }
 
@@ -58,11 +75,15 @@ class AppServiceProvider extends ServiceProvider
         );
 
         // Brand Laravel's built-in password-reset notification while keeping
-        // the standard ResetPassword notification class and flow intact.
-        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($notifiable, string $token) {
+        // the standard ResetPassword token/flow intact. The account parameter
+        // keeps the reset form and final redirect in the right role context.
+        ResetPassword::toMailUsing(function ($notifiable, string $token) {
+            $account = AccountContext::forUser($notifiable);
+
             $url = url(route('password.reset', [
                 'token' => $token,
                 'email' => $notifiable->getEmailForPasswordReset(),
+                'account' => $account,
             ], false));
 
             $expires = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
@@ -74,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
                 'intro' => 'We received a request to reset the password for your Crescias account. Use the button below to choose a new password.',
                 'details' => [
                     'Account' => $notifiable->getEmailForPasswordReset(),
+                    'Account type' => AccountContext::label($account),
                     'Link expires' => $expires.' minutes',
                 ],
                 'actionText' => 'Reset password',
@@ -85,7 +107,37 @@ class AppServiceProvider extends ServiceProvider
                 'eyebrow' => 'Account security',
             ];
 
-            return (new \Illuminate\Notifications\Messages\MailMessage)
+            return (new MailMessage)
+                ->subject($data['mailSubject'])
+                ->view('emails.branded', $data)
+                ->text('emails.branded-text', $data);
+        });
+
+        // Brand Laravel's signed verification link. Delivered by the queued
+        // QueuedVerifyEmail notification (see App\Models\User).
+        VerifyEmail::toMailUsing(function ($notifiable, string $url) {
+            $account = AccountContext::forUser($notifiable);
+
+            $data = [
+                'mailSubject' => 'Verify your Crescias email address',
+                'recipientName' => $notifiable->name,
+                'heading' => 'Verify your email address',
+                'intro' => 'Please confirm your email address so we can keep your Crescias account secure and make sure important account emails reach you.',
+                'details' => [
+                    'Account' => $notifiable->getEmailForVerification(),
+                    'Account type' => AccountContext::label($account),
+                ],
+                'actionText' => 'Verify email address',
+                'actionUrl' => $url,
+                'outro' => [
+                    'This verification link expires automatically for your security.',
+                    'If you did not create a Crescias account, you can safely ignore this email.',
+                ],
+                'preheader' => 'Confirm your email address for Crescias.',
+                'eyebrow' => 'Email verification',
+            ];
+
+            return (new MailMessage)
                 ->subject($data['mailSubject'])
                 ->view('emails.branded', $data)
                 ->text('emails.branded-text', $data);

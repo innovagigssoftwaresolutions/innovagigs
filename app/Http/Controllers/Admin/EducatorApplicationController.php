@@ -56,13 +56,16 @@ class EducatorApplicationController extends Controller
         }
 
         // Generated inside the transaction, emailed once, never stored or logged.
-        $temporaryPassword = Str::random(12);
+        $temporaryPassword = null;
+        $usedExistingPassword = false;
 
-        DB::transaction(function () use ($application, $temporaryPassword) {
+        DB::transaction(function () use ($application, &$temporaryPassword, &$usedExistingPassword) {
             // Reuse the existing User system: link by email or create the account.
             $user = User::where('email', $application->email)->first();
 
             if (! $user) {
+                $temporaryPassword = Str::password(16, symbols: false);
+
                 $user = User::create([
                     'name' => $application->name,
                     'email' => $application->email,
@@ -71,17 +74,34 @@ class EducatorApplicationController extends Controller
                     'must_change_password' => true,
                 ]);
             } else {
-                $user->forceFill([
-                    'role' => 'creator',
-                    'password' => Hash::make($temporaryPassword),
-                    'must_change_password' => true,
-                ])->save();
+                // Never overwrite a password the educator already controls.
+                // They may have registered as a student before applying and
+                // their existing credentials must keep working.
+                $usedExistingPassword = ! empty($user->password);
+
+                $updates = ['role' => 'creator'];
+
+                // Defensive: a legacy row without a password still gets secure
+                // access instead of being emailed a password that does not work.
+                if (empty($user->password)) {
+                    $temporaryPassword = Str::password(16, symbols: false);
+                    $updates['password'] = Hash::make($temporaryPassword);
+                    $updates['must_change_password'] = true;
+                }
+
+                $user->forceFill($updates)->save();
             }
 
             Creators::firstOrCreate(
                 ['email' => $application->email],
                 ['user_id' => $user->id, 'name' => $application->name, 'phone' => $application->phone]
             );
+
+            // Keep the creator profile linked to the canonical account even if
+            // a legacy row was created before the user existed.
+            Creators::where('email', $application->email)
+                ->whereNull('user_id')
+                ->update(['user_id' => $user->id]);
 
             $application->forceFill([
                 'status' => EducatorApplication::STATUS_APPROVED,
@@ -94,14 +114,20 @@ class EducatorApplicationController extends Controller
 
         // Queued (ShouldQueue mailable): approval must not 500 if SMTP is slow/down.
         try {
-            Mail::to($application->email)->queue((new EducatorApplicationApproved($application, $temporaryPassword))->afterCommit());
+            Mail::to($application->email)->queue(
+                (new EducatorApplicationApproved($application, $temporaryPassword, $usedExistingPassword))->afterCommit()
+            );
         } catch (\Throwable $e) {
             report($e);
         }
 
+        $message = $usedExistingPassword
+            ? 'Application approved. The educator was emailed their login details; their existing password was left unchanged.'
+            : 'Application approved. Temporary credentials were emailed to the educator.';
+
         return redirect()
             ->route('admin.educator-applications.show', $application)
-            ->with('status', 'Application approved. Temporary credentials were emailed to the educator.');
+            ->with('status', $message);
     }
 
     public function reject(Request $request, EducatorApplication $application): RedirectResponse

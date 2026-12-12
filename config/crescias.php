@@ -27,9 +27,9 @@ return [
     'default_description' => 'Crescias is a learning platform connecting learners and creators through practical knowledge and accessible education. Explore structured courses, learn at your own pace and grow your skills.',
 
     'social' => [
-        'x' => env('CRESCIAS_X_URL', 'https://x.com/innovagigs'),
-        'linkedin' => env('CRESCIAS_LINKEDIN_URL', 'https://www.linkedin.com/company/innovagigs/'),
-        'instagram' => env('CRESCIAS_INSTAGRAM_URL', 'https://www.instagram.com/crescias_learning'),
+        'x' => env('CRESCIAS_X_URL', 'https://x.com/crescias'),
+        'linkedin' => env('CRESCIAS_LINKEDIN_URL', 'https://www.linkedin.com/company/crescias'),
+        'instagram' => env('CRESCIAS_INSTAGRAM_URL', 'https://www.instagram.com/crescias'),
     ],
 
     'company_description' => 'Crescias is a learning platform connecting learners and creators through practical knowledge and accessible education.',
