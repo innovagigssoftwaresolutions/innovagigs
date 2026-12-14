@@ -54,17 +54,18 @@
                     </p>
                 @endif
             </div>
-            <div class="relative min-w-0">
+            <div class="relative min-w-0 mx-auto w-full max-w-[280px] sm:max-w-[340px] lg:ml-auto lg:max-w-[440px]">
                 {{-- Soft brand glow so the photo sits naturally in the hero --}}
                 <div aria-hidden="true" class="absolute -inset-2 sm:-inset-3"
                     style="border-radius: 26px; background: linear-gradient(135deg, rgba(37,99,235,.12), rgba(124,58,237,.12));"></div>
-                <div class="relative overflow-hidden bg-white mx-auto lg:ml-auto w-full max-w-[540px]"
-                    style="border-radius: 20px; border: 1px solid var(--ig-line); box-shadow: var(--ig-shadow-md);">
+                <div class="relative overflow-hidden bg-white w-full"
+                    style="border-radius: 20px; border: 1px solid var(--ig-line); box-shadow: var(--ig-shadow-md); aspect-ratio: 895 / 1120;">
                     <img src="{{ asset('assets/images/pic1.jpeg') }}?v={{ filemtime(public_path('assets/images/pic1.jpeg')) }}"
-                        alt="A smiling learner surrounded by digital skills tools such as Python, Figma and AWS"
-                        width="1031" height="953"
+                        alt="Crescias learning experience: structured video lessons, written deep dives and interactive study materials"
+                        width="895" height="1120"
                         loading="eager" fetchpriority="high" decoding="async"
-                        class="block w-full h-auto">
+                        class="block w-full h-full object-cover"
+                        style="object-position: center;">
                 </div>
             </div>
         </section>
@@ -77,7 +78,7 @@
                         <h2 class="ig-h2 text-[22px] sm:text-[26px]">Recently uploaded</h2>
                         <p class="ig-meta mt-1 text-[13px]">The newest courses from our educators.</p>
                     </div>
-                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
+                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($courses))
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -102,7 +103,7 @@
                         <h2 class="ig-h2 text-[22px] sm:text-[26px]">Most purchased</h2>
                         <p class="ig-meta mt-1 text-[13px]">Courses learners are choosing right now.</p>
                     </div>
-                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
+                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($mostPurchased))
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -127,7 +128,7 @@
                         <h2 class="ig-h2 text-[22px] sm:text-[26px]">Highest rated</h2>
                         <p class="ig-meta mt-1 text-[13px]">Ranked by real reviews from enrolled learners.</p>
                     </div>
-                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0">View all →</a>
+                    <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($topRated))
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -187,13 +188,14 @@
                         <a href="{{ route('educator') }}" class="ig-btn ig-btn-ghost">Become an Educator</a>
                     </div>
                 </div>
-                <div class="relative min-w-0 overflow-hidden"
-                    style="border-radius: 18px; border: 1px solid #bfdbfe; box-shadow: var(--ig-shadow-md);">
+                <div class="relative min-w-0 overflow-hidden mx-auto w-full max-w-[420px] lg:ml-auto"
+                    style="border-radius: 18px; border: 1px solid #bfdbfe; box-shadow: var(--ig-shadow-md); aspect-ratio: 3 / 4;">
                     <img src="{{ asset('assets/images/pic2.jpeg') }}?v={{ filemtime(public_path('assets/images/pic2.jpeg')) }}"
-                        alt="An educator exploring virtual reality, alongside course topics like web design and video editing"
-                        width="1080" height="759"
+                        alt="Turn skills into income: teach what you know on Crescias across tech, business, creative and tutoring"
+                        width="864" height="1152"
                         loading="lazy" decoding="async"
-                        class="block w-full h-auto">
+                        class="block w-full h-full object-cover"
+                        style="object-position: center;">
                 </div>
             </div>
         </section>

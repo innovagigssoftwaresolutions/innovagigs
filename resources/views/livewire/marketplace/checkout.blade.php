@@ -1,7 +1,7 @@
 <div>
     <div class="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
         {{-- Steps --}}
-        <ol class="flex items-center gap-2 text-[12.5px] font-bold" aria-label="Checkout steps">
+        <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[12.5px] font-bold" aria-label="Checkout steps">
             <li class="flex items-center gap-1.5" style="color: var(--ig-green-ink);"><span aria-hidden="true">✓</span> Account</li>
             <li aria-hidden="true" class="opacity-40">→</li>
             <li style="color: var(--ig-learn);">Review order</li>
@@ -9,14 +9,14 @@
             <li class="opacity-50">Payment</li>
         </ol>
 
-        <h1 class="ig-display text-[26px] sm:text-[30px] mt-3">Checkout</h1>
+        <h1 class="ig-display text-[24px] sm:text-[30px] mt-3">Checkout</h1>
 
         {{-- Order summary --}}
-        <section aria-label="Order summary" class="ig-card p-5 sm:p-6 mt-6 flex gap-4">
+        <section aria-label="Order summary" class="ig-card p-4 sm:p-6 mt-6 flex flex-col sm:flex-row gap-4">
             @if ($course->thumbnail)
-                <img src="{{ $course->thumbnail }}" alt="" class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0">
+                <img src="{{ $course->thumbnail }}" alt="" class="w-full h-40 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0">
             @else
-                <div class="ig-thumb-fallback w-24 h-24 sm:w-28 sm:h-28 rounded-2xl shrink-0" role="img" aria-label="Course artwork"></div>
+                <div class="ig-thumb-fallback w-full h-40 sm:w-28 sm:h-28 rounded-2xl shrink-0" role="img" aria-label="Course artwork"></div>
             @endif
             <div class="min-w-0">
                 <p class="ig-eyebrow text-[11px]">Course</p>
@@ -28,14 +28,14 @@
         </section>
 
         {{-- Price + account --}}
-        <section aria-label="Price and account" class="ig-card p-5 sm:p-6 mt-4">
-            <div class="flex items-baseline justify-between gap-3">
+        <section aria-label="Price and account" class="ig-card p-4 sm:p-6 mt-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-3">
                 <span class="ig-meta font-semibold text-[13.5px]">Course price</span>
                 <span class="text-xl font-extrabold tabular-nums" style="color: var(--ig-ink);">
                     {{ (float) ($course->price ?? 0) > 0 ? '₦' . number_format((float) $course->price, 0) : 'Free' }}
                 </span>
             </div>
-            <div class="flex items-baseline justify-between gap-3 mt-2 pt-3 border-t" style="border-color: var(--ig-line);">
+            <div class="flex flex-wrap items-baseline justify-between gap-3 mt-2 pt-3 border-t" style="border-color: var(--ig-line);">
                 <span class="font-bold text-[14.5px]" style="color: var(--ig-ink);">Total due</span>
                 <span class="text-xl font-extrabold tabular-nums" style="color: var(--ig-ink);">
                     {{ (float) ($course->price ?? 0) > 0 ? '₦' . number_format((float) $course->price, 0) : 'Free' }}
@@ -49,7 +49,7 @@
         </section>
 
         {{-- Payment step (not yet integrated) --}}
-        <section aria-label="Payment" class="rounded-2xl p-5 sm:p-6 mt-4"
+        <section aria-label="Payment" class="rounded-2xl p-4 sm:p-6 mt-4"
             style="background: var(--ig-green-bg); border: 1px solid var(--ig-green-line);">
             <h2 class="font-extrabold text-[16px]" style="color: var(--ig-ink);">Payment</h2>
             <p class="ig-meta mt-1.5 text-[13.5px] leading-relaxed">

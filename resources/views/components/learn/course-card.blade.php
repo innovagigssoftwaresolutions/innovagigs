@@ -11,8 +11,8 @@
     $done = ($c['status'] ?? '') === 'completed';
     $price = (float) ($c['price'] ?? 0);
 @endphp
-<article class="ig-card ig-card-hover flex flex-col overflow-hidden">
-    <div class="relative h-36 shrink-0 overflow-hidden">
+<article class="ig-card ig-card-hover flex min-w-0 flex-col overflow-hidden">
+    <div class="relative aspect-[16/9] shrink-0 overflow-hidden">
         @if (!empty($c['thumbnail']))
             <img src="{{ $c['thumbnail'] }}" alt="" loading="lazy" class="w-full h-full object-cover">
         @else
@@ -31,8 +31,8 @@
         @endif
     </div>
 
-    <div class="flex flex-col flex-1 p-4">
-        <h3 class="ig-h2 text-[17px] leading-snug">
+    <div class="flex min-w-0 flex-1 flex-col p-4">
+        <h3 class="ig-h2 text-[16px] sm:text-[17px] leading-snug line-clamp-2">
             <a href="{{ $public ? route('course.show', $c['slug']) : route('my-course', $c['slug']) }}" class="hover:text-blue-600 transition-colors">
                 {{ $c['name'] }}
             </a>
@@ -67,7 +67,7 @@
                 </span>
             </div>
             <a href="{{ route('course.show', $c['slug']) }}"
-                class="ig-btn ig-btn-ghost ig-btn-block mt-4" style="min-height: 42px; font-size: 13.5px;">
+                class="ig-btn ig-btn-ghost ig-btn-block mt-4" style="min-height: 44px; font-size: 13.5px;">
                 View course <span aria-hidden="true">→</span>
             </a>
         @else
@@ -89,10 +89,10 @@
                 $started = ($c['progress'] ?? 0) > 0;
             @endphp
             <a href="{{ $continueUrl }}"
-                class="ig-btn {{ $done ? 'ig-btn-ghost' : 'ig-btn-primary' }} ig-btn-block mt-4" style="min-height: 42px; font-size: 13.5px;">
+                class="ig-btn {{ $done ? 'ig-btn-ghost' : 'ig-btn-primary' }} ig-btn-block mt-4" style="min-height: 44px; font-size: 13.5px;">
                 @if ($done) 🏆 View certificate @elseif($started) Continue learning <span aria-hidden="true">→</span> @else Start learning <span aria-hidden="true">→</span> @endif
             </a>
-            <a href="{{ route('course.show', $c['slug']) }}#reviews" class="ig-meta font-bold hover:underline text-[12.5px] block text-center mt-2.5">
+            <a href="{{ route('course.show', $c['slug']) }}#reviews" class="ig-meta font-bold hover:underline text-[12.5px] block text-center mt-2 py-1.5">
                 Review course →
             </a>
         @endif

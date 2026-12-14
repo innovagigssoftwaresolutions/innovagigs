@@ -15,7 +15,7 @@
 
     @if ($continue)
         <section aria-label="Continue learning">
-            <div class="ig-card p-5 sm:p-6">
+            <div class="ig-card min-w-0 p-4 sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0 flex-1">
                         <p class="ig-eyebrow text-[11px]">Continue learning</p>
@@ -36,7 +36,7 @@
                             <x-learn.progress-bar :value="$continue['progress'] ?? 0" :label="$continue['name'] . ' progress'" />
                         </div>
                     </div>
-                    <a href="{{ $continueUrl }}" class="ig-btn ig-btn-primary shrink-0" style="min-height: 42px; font-size: 13.5px;">
+                    <a href="{{ $continueUrl }}" class="ig-btn ig-btn-primary w-full sm:w-auto shrink-0" style="min-height: 44px; font-size: 13.5px;">
                         {{ ($continue['progress'] ?? 0) > 0 ? 'Continue learning' : 'Start learning' }} <span aria-hidden="true">→</span>
                     </a>
                 </div>
@@ -48,7 +48,7 @@
         <section aria-label="My courses" class="mt-6">
             <div class="flex items-end justify-between mb-3">
                 <h2 class="ig-h2 text-[17px]">Your courses</h2>
-                <a href="{{ route('my-courses') }}" class="ig-meta font-bold hover:underline text-[13px]">View all →</a>
+                <a href="{{ route('my-courses') }}" class="ig-meta font-bold hover:underline text-[13px] inline-flex items-center py-1.5 -my-1.5">View all →</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach ($active as $course)
@@ -73,8 +73,8 @@
 
     @if (!empty($recommended))
         <section aria-label="Recommended courses" class="mt-8">
-            <div class="flex items-end justify-between mb-3">
-                <div>
+            <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+                <div class="min-w-0">
                     <h2 class="ig-h2 text-[17px]">Recommended for you</h2>
                     <p class="ig-meta mt-0.5 text-[12.5px]">Published courses you have not enrolled in yet.</p>
                 </div>

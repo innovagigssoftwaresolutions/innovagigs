@@ -7,9 +7,9 @@
     ];
     $s = $styles[$tone] ?? $styles['tip'];
 @endphp
-<div class="ig-callout" style="background: {{ $s['bg'] }}; border-left: 4px solid {{ $s['border'] }}; padding: 18px 20px; border-radius: 16px; display: flex; gap: 12px; align-items: flex-start;">
+<div class="ig-callout" style="background: {{ $s['bg'] }}; border-left: 4px solid {{ $s['border'] }};">
     <span style="font-size: 20px;">{{ $s['icon'] }}</span>
-    <p style="margin: 0; font-size: 15px; line-height: 1.6; color: inherit; opacity: 0.9; font-weight: 500;">
+    <p style="opacity: 0.9;">
         {{ $cell->content['text'] ?? '' }}
     </p>
 </div>

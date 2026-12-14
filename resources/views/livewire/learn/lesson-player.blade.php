@@ -17,9 +17,9 @@
     {{-- Keep this below the app sidebar (z-20) so opening the main navigation
          never leaves the lesson title bar floating above it. --}}
     <div class="lg:hidden sticky top-0 z-10 border-b" style="background: var(--ig-surface); border-color: var(--ig-line);">
-        <div class="flex items-center gap-2 px-3 py-2.5">
+        <div class="flex items-center gap-2 px-2.5 py-2.5">
             <button type="button" @click="drawer = true" aria-label="Open course content"
-                class="ig-btn ig-btn-ghost shrink-0" style="min-height: 42px; padding: 8px 12px;">
+                class="ig-btn ig-btn-ghost shrink-0" style="min-height: 44px; padding: 8px 11px;">
                 ☰ <span class="text-[13px]">Content</span>
             </button>
             <div class="min-w-0 flex-1">
@@ -62,7 +62,7 @@
                 <article class="min-w-0">
                     <header class="mb-5">
                         <p class="text-[13px] font-bold" style="color: var(--ig-learn);">{{ $lesson->module->title ?? $course->name }}</p>
-                        <h1 class="ig-display text-[22px] sm:text-2xl lg:text-[28px] mt-0.5">{{ $lesson->title }}</h1>
+                        <h1 class="ig-display text-[20px] sm:text-2xl lg:text-[28px] mt-0.5">{{ $lesson->title }}</h1>
                         <p class="ig-meta mt-1 text-[12.5px]">Lesson {{ $position }} of {{ $flatLessons->count() }}</p>
                     </header>
 
@@ -89,7 +89,7 @@
 
                     <div class="ig-lesson-flow">
                         @if ($hasCells)
-                            <div class="ig-read ig-no-overflow" style="display: flex; flex-direction: column; gap: 26px;">
+                            <div class="ig-read ig-no-overflow flex flex-col gap-5 sm:gap-[26px]">
                                 @foreach ($lesson->cells as $cell)
                                     @if ($cell->type === 'quiz')
                                         @if ($quiz && empty($quizInlineRendered))
@@ -110,7 +110,7 @@
                         {{-- Keep legacy lesson material visible while educators
                              gradually move content into ordered cells. --}}
                         @if (is_array($lesson->content) && count($lesson->content))
-                            <div class="ig-read {{ $hasCells ? 'mt-7' : '' }}" style="display: flex; flex-direction: column; gap: 28px;">
+                            <div class="ig-read {{ $hasCells ? 'mt-7' : '' }} flex flex-col gap-5 sm:gap-7">
                                 @foreach ($lesson->content as $block)
                                     @includeIf('users.lessons.blocks.' . $block['type'], ['data' => $block['data']])
                                 @endforeach
@@ -139,7 +139,7 @@
                     <div class="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
                         @if (!$isDone)
                             <button type="button" wire:click="markCompleted" wire:loading.attr="disabled"
-                                class="ig-btn ig-btn-ghost">
+                                class="ig-btn ig-btn-ghost w-full sm:w-auto">
                                 <span wire:loading.remove wire:target="markCompleted">✓ Mark complete</span>
                                 <span wire:loading wire:target="markCompleted">Saving…</span>
                             </button>
