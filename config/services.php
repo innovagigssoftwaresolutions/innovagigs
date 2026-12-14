@@ -45,4 +45,10 @@ return [
         'embed_token_key' => env('BUNNY_STREAM_EMBED_TOKEN_KEY'),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
 ];

@@ -11,10 +11,19 @@
 |   admin.php   → platform administration workspace
 */
 
+use Illuminate\Support\Facades\Route;
+
 require __DIR__.'/home.php';
 require __DIR__.'/user.php';
 require __DIR__.'/creator.php';
 require __DIR__.'/admin.php';
+
+Route::middleware('guest')->group(function () {
+    Route::get('auth/google/redirect', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])
+        ->name('auth.google.redirect');
+    Route::get('auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'callback'])
+        ->name('auth.google.callback');
+});
 
 // Local-only developer tooling (email previews). Never loaded in production.
 if (app()->environment('local')) {
