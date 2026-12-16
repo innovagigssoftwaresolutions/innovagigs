@@ -18,6 +18,11 @@ class CresciasMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
+    /** Retry transient SMTP failures without duplicating on success. */
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
     /**
      * @param array<string, string> $details
      * @param array<int, string> $outro

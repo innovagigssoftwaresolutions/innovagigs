@@ -38,6 +38,11 @@ class Create extends Component
             'must_change_password' => true,
         ]);
 
+        // Verification is a critical account email: send it immediately so a
+        // new administrator can confirm the address before entering the admin
+        // workspace. Failures are caught and logged inside User.
+        $admin->sendEmailVerificationNotification();
+
         try {
             // Queued (ShouldQueue): admin creation must not block on SMTP.
             Mail::to($admin->email)->queue((new AdminInvitation(

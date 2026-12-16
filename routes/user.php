@@ -15,7 +15,7 @@ use Livewire\Volt\Volt;
 */
 
 Route::view('dashboard', 'users.dashboard')
-    ->middleware(['auth', 'verified', 'not.suspended'])
+    ->middleware(['auth', 'not.suspended'])
     ->name('dashboard');
 
 Route::middleware(['auth', 'not.suspended'])->group(function () {
@@ -35,8 +35,11 @@ Route::middleware(['auth', 'not.suspended'])->group(function () {
         ->middleware('can:learn-course,course')
         ->name('learn.lesson');
 
-    // Teacher lesson builder (creators only, enforced in the component)
-    Route::get('teach/{courseSlug}/{lessonSlug}', LessonBuilder::class)->name('teach.lesson');
+    // Teacher lesson builder (creators only, enforced in the component).
+    // Verification is required because this is a publishing surface.
+    Route::get('teach/{courseSlug}/{lessonSlug}', LessonBuilder::class)
+        ->middleware('verified')
+        ->name('teach.lesson');
 
     Volt::route('settings/profile', 'settings.profile')->name('profile.edit');
     Volt::route('settings/password', 'settings.password')->name('user-password.edit');

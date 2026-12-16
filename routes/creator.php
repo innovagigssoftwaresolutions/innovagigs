@@ -19,8 +19,12 @@ Route::prefix('creator')->name('creator.')->middleware(['creator'])->group(funct
     Route::get('', \App\Livewire\Creator\Dashboard::class)->name('dashboard');
     Route::redirect('dashboard', '/creator')->name('dashboard.alias');
     Route::get('courses', \App\Livewire\Creator\Courses\Index::class)->name('courses.index');
-    Route::get('courses/create', \App\Livewire\Creator\Courses\CreateCourse::class)->name('courses.create');
-    Route::get('courses/{course}/edit', \App\Livewire\Creator\Courses\CourseBuilder::class)->name('courses.edit');
+    // Creating/editing courses is a publishing action: require a confirmed
+    // email address. The workspace itself stays reachable so the banner shows.
+    Route::get('courses/create', \App\Livewire\Creator\Courses\CreateCourse::class)
+        ->middleware('verified')->name('courses.create');
+    Route::get('courses/{course}/edit', \App\Livewire\Creator\Courses\CourseBuilder::class)
+        ->middleware('verified')->name('courses.edit');
     Route::get('reviews', \App\Livewire\Creator\Reviews::class)->name('reviews');
     Route::get('income', \App\Livewire\Creator\Income::class)->name('income');
     Route::get('purchases', \App\Livewire\Creator\Purchases::class)->name('purchases');

@@ -1,11 +1,11 @@
-<div class="ig-page ig-no-overflow rounded-3xl px-4 py-6 sm:p-8">
-    <div class="max-w-6xl mx-auto space-y-8">
+<div class="ig-page ig-no-overflow sm:rounded-3xl sm:px-5 sm:py-6">
+    <div class="max-w-6xl mx-auto space-y-6 sm:space-y-8">
         <a href="{{ route('my-courses') }}" class="ig-meta font-bold hover:underline">← My courses</a>
 
         {{-- Course hero: composed split, photography stays clean --}}
         <section aria-label="Course overview" class="ig-hero">
             <div class="grid md:grid-cols-[1fr_300px]">
-                <div class="p-6 sm:p-8 md:p-10 min-w-0 order-last md:order-first">
+                <div class="p-5 sm:p-8 md:p-10 min-w-0 order-last md:order-first">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="ig-chip is-blue">{{ $course->meta['level'] ?? 'Course' }}</span>
                         <span class="ig-chip">v{{ $course->version }}</span>
@@ -26,7 +26,7 @@
                     <div class="mt-5 flex flex-wrap gap-3">
                         @if ($resumeLessonSlug)
                             <a href="{{ route('learn.lesson', [$course->slug, $resumeLessonSlug]) }}"
-                                class="ig-btn ig-btn-primary">
+                                class="ig-btn ig-btn-primary w-full sm:w-auto">
                                 {{ $completedLessons > 0 ? 'Continue learning' : 'Start learning' }} <span aria-hidden="true">→</span>
                             </a>
                         @endif
@@ -36,7 +36,7 @@
                     @endif
                 </div>
 
-                <div class="relative h-48 md:h-auto md:min-h-full order-first md:order-last overflow-hidden">
+                <div class="relative order-first md:order-last overflow-hidden {{ $course->thumbnail ? 'h-44 sm:h-48 md:h-auto md:min-h-full' : 'hidden md:block md:min-h-full' }}">
                     @if ($course->thumbnail)
                         <img src="{{ $course->thumbnail }}" alt="{{ $course->name }} course image" class="ig-hero-img md:absolute md:inset-0">
                     @else

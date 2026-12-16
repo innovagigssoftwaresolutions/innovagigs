@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Laravel Cloud terminates TLS at the load balancer — trust proxies
         // so URL generation, secure cookies, and validation see HTTPS.
         $middleware->trustProxies(at: '*');
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/bachs',
+        ]);
 
         $middleware->alias([
             'creator' => \App\Http\Middleware\EnsureCreator::class,

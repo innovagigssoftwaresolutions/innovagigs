@@ -7,7 +7,10 @@ use App\Models\Course;
 use App\Models\EducatorApplication;
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Support\AccountContext;
 use App\Support\Seo;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -18,50 +21,108 @@ class CresciasNotifier
 {
     public static function welcome(User $user): void
     {
-        self::send($user->email, new CresciasMail(
+        // A registration retry must never send a second welcome email.
+        $key = 'crescias:welcome:'.$user->getKey();
+
+        if (! Cache::add($key, true, now()->addDay())) {
+            return;
+        }
+
+        $sent = self::sendNow($user->email, new CresciasMail(
             mailSubject: 'Welcome to Crescias',
             recipientName: $user->name,
             heading: 'Welcome to Crescias',
-            intro: 'Your account is ready. Crescias connects learners and creators through practical, accessible education — and we are glad you are here.',
+            intro: 'Your account is ready. Crescias connects learners and creators through practical, accessible education — with written lessons and video lessons you can follow at your own pace.',
             details: [
                 'Account' => $user->email,
+                'What you get' => 'Written lessons, video lessons and practical exercises.',
                 'Next step' => 'Browse courses and start learning at your own pace.',
             ],
-            actionText: 'Explore courses',
+            actionText: 'Start learning',
             actionUrl: Seo::url('/courses'),
             outro: [
                 'You can manage your profile, password and security settings from your dashboard at any time.',
             ],
-            preheader: 'Your Crescias account is ready. Start exploring practical courses.',
+            preheader: 'Your Crescias account is ready. Explore written and video lessons.',
             eyebrow: 'Welcome',
         ));
+
+        if (! $sent) {
+            Cache::forget($key);
+        }
     }
 
-    public static function loginAlert(User $user, ?string $ip = null): void
-    {
-        self::send($user->email, new CresciasMail(
+    public static function loginAlert(
+        User $user,
+        ?string $ip = null,
+        ?string $device = null,
+        ?\DateTimeInterface $at = null,
+    ): void {
+        $account = AccountContext::forUser($user);
+        $at ??= now();
+        $ip = $ip ?: request()->ip();
+        $device = $device ?: self::deviceLabel(request()->userAgent());
+        $securityUrl = Seo::url(route(AccountContext::dashboardRoute($account), [], false));
+
+        self::sendNow($user->email, new CresciasMail(
             mailSubject: 'New sign-in to your Crescias account',
             recipientName: $user->name,
-            heading: 'New sign-in to your account',
-            intro: 'We noticed a sign-in to your Crescias account from a new location or network. If this was you, no action is needed.',
+            heading: 'Successful sign-in to your account',
+            intro: 'A successful sign-in to your Crescias account just occurred. If this was you, no action is needed.',
             details: [
-                'Time' => now()->format('M d, Y H:i').' UTC',
-                'IP address' => $ip ?: (string) request()->ip(),
+                'Account name' => $user->name,
                 'Account' => $user->email,
+                'Account type' => AccountContext::label($account),
+                'Date & time' => $at->format('M d, Y H:i').' UTC',
+                'IP address' => $ip ?: 'Not available',
+                'Device' => $device,
             ],
-            actionText: 'Review account security',
-            actionUrl: Seo::url('/settings/password'),
+            actionText: 'Open my dashboard',
+            actionUrl: $securityUrl,
             outro: [
-                'If you do not recognise this activity, reset your password immediately and contact support.',
+                'If you do not recognise this activity, reset your password immediately and contact Crescias support so we can help secure your account.',
+                'This email never contains your password, session token or any other authentication credentials.',
             ],
-            preheader: 'A new sign-in was detected on your Crescias account.',
+            preheader: 'A successful sign-in was detected on your Crescias account.',
             eyebrow: 'Account security',
         ));
     }
 
+    /**
+     * A short, reliable description of the browser/platform that signed in.
+     * We intentionally avoid claiming a geographic location from an IP.
+     */
+    protected static function deviceLabel(?string $userAgent): string
+    {
+        if (! is_string($userAgent) || trim($userAgent) === '') {
+            return 'Unknown device';
+        }
+
+        $browser = match (true) {
+            str_contains($userAgent, 'Edg/') => 'Microsoft Edge',
+            str_contains($userAgent, 'OPR/'), str_contains($userAgent, 'Opera') => 'Opera',
+            str_contains($userAgent, 'Chrome/') => 'Chrome',
+            str_contains($userAgent, 'Firefox/') => 'Firefox',
+            str_contains($userAgent, 'Safari/') => 'Safari',
+            default => 'Browser',
+        };
+
+        $platform = match (true) {
+            str_contains($userAgent, 'iPhone') => 'iPhone',
+            str_contains($userAgent, 'iPad') => 'iPad',
+            str_contains($userAgent, 'Android') => 'Android',
+            str_contains($userAgent, 'Windows') => 'Windows',
+            str_contains($userAgent, 'Macintosh'), str_contains($userAgent, 'Mac OS') => 'macOS',
+            str_contains($userAgent, 'Linux') => 'Linux',
+            default => 'unknown device',
+        };
+
+        return $browser.' on '.$platform;
+    }
+
     public static function passwordChanged(User $user): void
     {
-        self::send($user->email, new CresciasMail(
+        self::sendNow($user->email, new CresciasMail(
             mailSubject: 'Your Crescias password was changed',
             recipientName: $user->name,
             heading: 'Your password was changed',
@@ -82,7 +143,7 @@ class CresciasNotifier
 
     public static function twoFactorChanged(User $user, bool $enabled): void
     {
-        self::send($user->email, new CresciasMail(
+        self::sendNow($user->email, new CresciasMail(
             mailSubject: $enabled ? 'Two-factor authentication enabled' : 'Two-factor authentication disabled',
             recipientName: $user->name,
             heading: $enabled ? 'Two-factor authentication is on' : 'Two-factor authentication is off',
@@ -404,6 +465,39 @@ class CresciasNotifier
     {
         foreach (self::adminEmails() as $email) {
             self::send($email, $mail);
+        }
+    }
+
+    /**
+     * Deliver a critical email through the configured transport immediately.
+     *
+     * Used for welcome, sign-in/security alerts and other time-sensitive
+     * account emails so they never wait for the five-minute queue cron.
+     * Returns false when the transport rejected the message; callers decide
+     * how to surface that failure (never as success).
+     */
+    protected static function sendNow(?string $email, CresciasMail $mail): bool
+    {
+        if (! $email || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        try {
+            // sendNow() bypasses the ShouldQueue contract on CresciasMail.
+            Mail::sendNow($mail->to($email));
+
+            return true;
+        } catch (\Throwable $e) {
+            // Email delivery must never break the underlying business action.
+            // Never log reset/verification tokens or SMTP credentials here.
+            Log::error('Crescias critical email could not be delivered.', [
+                'recipient' => $email,
+                'subject' => $mail->mailSubject,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return false;
         }
     }
 

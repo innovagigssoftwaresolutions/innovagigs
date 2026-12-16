@@ -20,6 +20,8 @@
         'robots' => $robots ?? 'index, follow',
         'structuredData' => $structuredData ?? null,
     ])
+    {{-- livechat --}}
+    <script id="chatway" async="true" src="https://cdn.chatway.app/widget.js?id=30ZJeOTVfJQJ"></script>
 </head>
 <body class="min-h-screen antialiased" style="background: var(--ig-page); color: var(--ig-ink);">
     <x-preloader.fullscreen />
@@ -93,26 +95,26 @@
             </div>
             <nav aria-label="Learn">
                 <p class="ig-rail-title mb-3">Learn</p>
-                <ul class="space-y-2.5 text-[14px] font-semibold">
-                    <li><a href="{{ route('courses') }}" class="hover:underline">Courses</a></li>
-                    <li><a href="{{ route('why') }}" class="hover:underline">Why Choose Us</a></li>
-                    <li><a href="{{ route('faq') }}" class="hover:underline">FAQ</a></li>
-                    <li><a href="{{ route('contact') }}" class="hover:underline">Contact &amp; Support</a></li>
+                <ul class="space-y-0.5 md:space-y-2.5 text-[14px] font-semibold">
+                    <li><a href="{{ route('courses') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Courses</a></li>
+                    <li><a href="{{ route('why') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Why Choose Us</a></li>
+                    <li><a href="{{ route('faq') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">FAQ</a></li>
+                    <li><a href="{{ route('contact') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Contact &amp; Support</a></li>
                 </ul>
             </nav>
             <nav aria-label="Teach">
                 <p class="ig-rail-title mb-3">Teach</p>
-                <ul class="space-y-2.5 text-[14px] font-semibold">
-                    <li><a href="{{ route('educator') }}" class="hover:underline">Become an Educator</a></li>
-                    <li><a href="{{ route('creator.login') }}" class="hover:underline">Educator Login</a></li>
-                    <li><a href="{{ route('organisations') }}" class="hover:underline">For Organisations</a></li>
+                <ul class="space-y-0.5 md:space-y-2.5 text-[14px] font-semibold">
+                    <li><a href="{{ route('educator') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Become an Educator</a></li>
+                    <li><a href="{{ route('creator.login') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Educator Login</a></li>
+                    <li><a href="{{ route('organisations') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">For Organisations</a></li>
                 </ul>
             </nav>
             <nav aria-label="Legal">
                 <p class="ig-rail-title mb-3">Legal</p>
-                <ul class="space-y-2.5 text-[14px] font-semibold">
-                    <li><a href="{{ route('terms') }}" class="hover:underline">Terms</a></li>
-                    <li><a href="{{ route('privacy') }}" class="hover:underline">Privacy</a></li>
+                <ul class="space-y-0.5 md:space-y-2.5 text-[14px] font-semibold">
+                    <li><a href="{{ route('terms') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Terms</a></li>
+                    <li><a href="{{ route('privacy') }}" class="inline-flex items-center min-h-[40px] md:min-h-0 hover:underline">Privacy</a></li>
                 </ul>
             </nav>
         </div>

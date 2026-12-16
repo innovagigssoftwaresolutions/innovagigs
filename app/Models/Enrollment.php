@@ -10,7 +10,7 @@ class Enrollment extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'course_id', 'purchased_at', 'expires_at', 'price_paid', 'active', 'unenrolled_at', 'progress_percent'
+        'user_id', 'course_id', 'payment_id', 'purchased_at', 'expires_at', 'price_paid', 'active', 'unenrolled_at', 'progress_percent'
     ];
 
     protected $casts = [

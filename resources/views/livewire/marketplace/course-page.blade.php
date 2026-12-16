@@ -3,7 +3,7 @@
         <a href="{{ route('courses') }}" class="ig-meta font-semibold hover:underline text-[12.5px]">← All courses</a>
 
         {{-- Header --}}
-        <div class="grid lg:grid-cols-[1fr_320px] gap-8 mt-4 items-start">
+        <div class="grid lg:grid-cols-[1fr_320px] gap-6 lg:gap-8 mt-4 items-start">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($course->meta['level'] ?? null)
@@ -42,7 +42,7 @@
                                 </summary>
                                 <ul class="px-4 pb-4 space-y-1">
                                     @foreach ($module->lessons as $lesson)
-                                        <li class="flex items-center gap-2.5 px-2 py-2 rounded-[10px]">
+                                        <li class="flex items-center gap-2.5 px-2 py-2.5 min-h-[44px] rounded-[10px]">
                                             <span aria-hidden="true" class="ig-meta text-[12px]">{{ $enrolled ? '○' : '🔒' }}</span>
                                             @if ($enrolled)
                                                 <a href="{{ route('learn.lesson', [$course->slug, $lesson->slug]) }}"
@@ -140,7 +140,7 @@
                             @if ($review)
                                 <p class="mt-2 text-[13.5px] leading-relaxed" style="color: var(--ig-ink);">{{ $review }}</p>
                             @endif
-                            <button type="button" wire:click="startEdit" class="ig-btn ig-btn-ghost mt-3" style="min-height: 40px; font-size: 13px;">Edit your review</button>
+                            <button type="button" wire:click="startEdit" class="ig-btn ig-btn-ghost mt-3" style="min-height: 44px; font-size: 13px;">Edit your review</button>
                         @else
                             <p class="font-bold text-[14.5px]" style="color: var(--ig-ink);">{{ $hasReviewed ? 'Edit your review' : 'Leave a review' }}</p>
                             <form wire:submit="saveReview" class="mt-3 space-y-3">
@@ -149,7 +149,7 @@
                                     <div class="flex items-center gap-1" role="radiogroup" aria-label="Choose a rating from 1 to 5 stars">
                                         @for ($i = 1; $i <= 5; $i++)
                                             <button type="button" wire:click="setRating({{ $i }})" aria-label="Rate {{ $i }} star{{ $i > 1 ? 's' : '' }}"
-                                                class="text-[26px] leading-none transition-transform hover:scale-110"
+                                                class="inline-flex h-11 w-11 items-center justify-center text-[26px] leading-none transition-transform hover:scale-110"
                                                 style="color: {{ ($rating ?? 0) >= $i ? '#f59e0b' : '#cbd5e1' }};">★</button>
                                         @endfor
                                     </div>
@@ -158,15 +158,15 @@
                                 <div>
                                     <label for="review-text" class="block text-[13px] font-bold mb-1.5" style="color: var(--ig-ink);">Your review</label>
                                     <textarea id="review-text" wire:model="review" rows="3" placeholder="What did you think of this course?"
-                                        class="w-full rounded-xl border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line); background: #fff;"></textarea>
+                                        class="w-full rounded-xl border px-3.5 py-2.5 text-[16px]" style="border-color: var(--ig-line); background: #fff;"></textarea>
                                     @error('review') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                                 </div>
                                 <div class="flex flex-wrap gap-2">
-                                    <button type="submit" wire:loading.attr="disabled" class="ig-btn ig-btn-primary" style="min-height: 42px; font-size: 13.5px;">
+                                    <button type="submit" wire:loading.attr="disabled" class="ig-btn ig-btn-primary" style="min-height: 44px; font-size: 13.5px;">
                                         <span wire:loading.remove>{{ $hasReviewed ? 'Update review' : 'Submit review' }}</span><span wire:loading>Saving…</span>
                                     </button>
                                     @if ($hasReviewed)
-                                        <button type="button" wire:click="cancelEdit" class="ig-btn ig-btn-ghost" style="min-height: 42px; font-size: 13.5px;">Cancel</button>
+                                        <button type="button" wire:click="cancelEdit" class="ig-btn ig-btn-ghost" style="min-height: 44px; font-size: 13.5px;">Cancel</button>
                                     @endif
                                 </div>
                             </form>

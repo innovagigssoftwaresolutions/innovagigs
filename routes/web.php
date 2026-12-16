@@ -11,10 +11,29 @@
 |   admin.php   → platform administration workspace
 */
 
+use Illuminate\Support\Facades\Route;
+
+Route::post('webhooks/bachs', [\App\Http\Controllers\BachsWebhookController::class, 'handle'])
+    ->name('webhooks.bachs');
+
+Route::middleware('auth')->group(function () {
+    Route::get('payment/success/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'success'])
+        ->name('payment.success');
+    Route::get('payment/cancel/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'cancel'])
+        ->name('payment.cancel');
+});
+
 require __DIR__.'/home.php';
 require __DIR__.'/user.php';
 require __DIR__.'/creator.php';
 require __DIR__.'/admin.php';
+
+Route::middleware('guest')->group(function () {
+    Route::get('auth/google/redirect', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])
+        ->name('auth.google.redirect');
+    Route::get('auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'callback'])
+        ->name('auth.google.callback');
+});
 
 // Local-only developer tooling (email previews). Never loaded in production.
 if (app()->environment('local')) {

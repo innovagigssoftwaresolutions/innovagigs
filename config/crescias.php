@@ -29,7 +29,7 @@ return [
     'social' => [
         'x' => env('CRESCIAS_X_URL', 'https://x.com/innovagigs'),
         'linkedin' => env('CRESCIAS_LINKEDIN_URL', 'https://www.linkedin.com/company/innovagigs/'),
-        'instagram' => env('CRESCIAS_INSTAGRAM_URL', 'https://www.instagram.com/crescias_learning'),
+        'instagram' => env('CRESCIAS_INSTAGRAM_URL', 'https://www.instagram.com/innovagigs'),
     ],
 
     'company_description' => 'Crescias is a learning platform connecting learners and creators through practical knowledge and accessible education.',

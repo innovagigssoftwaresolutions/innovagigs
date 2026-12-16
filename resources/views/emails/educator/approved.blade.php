@@ -22,7 +22,7 @@
     </h1>
 
     <p style="margin:0 0 22px; font-size:15px; line-height:25px; color:{{ $muted }};">
-        Welcome to the Crescias educator community. Your creator workspace is ready, and you can begin building courses right away.
+        Welcome to the Crescias educator community. Your creator workspace is ready. Sign in, then confirm your email address from your dashboard to unlock course publishing.
     </p>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
@@ -37,10 +37,17 @@
                     <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Email</span>
                     <span style="display:block; margin-top:2px; font-size:14px; line-height:21px; color:{{ $ink }}; font-weight:600; word-break:break-word;">{{ $application->email }}</span>
                 </p>
-                <p style="margin:0; font-size:13px; line-height:20px; color:{{ $muted }};">
-                    <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Temporary password</span>
-                    <span style="display:block; margin-top:2px; font-size:15px; line-height:22px; color:{{ $ink }}; font-weight:800; font-family:Consolas, 'Courier New', monospace; word-break:break-all;">{{ $temporaryPassword }}</span>
-                </p>
+                @if ($usedExistingPassword)
+                    <p style="margin:0; font-size:13px; line-height:20px; color:{{ $muted }};">
+                        <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Password</span>
+                        <span style="display:block; margin-top:2px; font-size:14px; line-height:21px; color:{{ $ink }}; font-weight:600;">Use the password you already use for this Crescias account. It has not been changed.</span>
+                    </p>
+                @else
+                    <p style="margin:0; font-size:13px; line-height:20px; color:{{ $muted }};">
+                        <span style="display:block; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:{{ $greenDark }};">Temporary password</span>
+                        <span style="display:block; margin-top:2px; font-size:15px; line-height:22px; color:{{ $ink }}; font-weight:800; font-family:Consolas, 'Courier New', monospace; word-break:break-all;">{{ $temporaryPassword }}</span>
+                    </p>
+                @endif
             </td>
         </tr>
     </table>
@@ -56,9 +63,15 @@
         </tr>
     </table>
 
-    <p style="margin:0 0 14px; font-size:14px; line-height:23px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 16px;">
-        <strong>Please change your password after your first sign-in.</strong> This temporary password is for your first sign-in only.
-    </p>
+    @if ($usedExistingPassword)
+        <p style="margin:0 0 14px; font-size:14px; line-height:23px; color:{{ $muted }};">
+            You can update your password at any time from your creator account settings after signing in.
+        </p>
+    @else
+        <p style="margin:0 0 14px; font-size:14px; line-height:23px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 16px;">
+            <strong>Please change your password after your first sign-in.</strong> This temporary password is for your first sign-in only.
+        </p>
+    @endif
 
     <p style="margin:22px 0 0; padding-top:20px; border-top:1px solid {{ $line }}; font-size:14px; line-height:22px; color:{{ $muted }};">
         Warm regards,<br>

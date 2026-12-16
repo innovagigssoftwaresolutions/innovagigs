@@ -53,6 +53,24 @@ test('the homepage puts educator calls before organisations and exposes educator
     );
 });
 
+test('homepage hero keeps its calls to action and adds a student login link', function () {
+    $html = $this->get(route('home'))->assertOk()->getContent();
+    $heroStart = strpos($html, '<section class="grid lg:grid-cols-2');
+    $heroEnd = strpos($html, '</section>', $heroStart);
+    $hero = substr($html, $heroStart, $heroEnd - $heroStart);
+
+    expect($hero)
+        ->toContain('href="'.route('courses').'"')
+        ->toContain('href="'.route('register').'"')
+        ->toContain('href="'.route('login').'"')
+        ->toContain('Explore courses')
+        ->toContain('Get started free')
+        ->toContain('>Login</a>')
+        ->toContain('flex flex-wrap gap-3');
+
+    $this->get(route('login'))->assertOk();
+});
+
 test('homepage discovery uses real published courses, active purchases and visible reviews', function () {
     Cache::flush();
 

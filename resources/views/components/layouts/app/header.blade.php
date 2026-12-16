@@ -5,7 +5,7 @@
     @include('partials.head')
 </head>
 
-<body class="min-h-screen bg-white antialiased">
+<body class="min-h-screen bg-white antialiased overflow-x-clip">
     <x-preloader.fullscreen />
     <x-preloader.topbar />
     <flux:header container class="bg-zinc-50 border-b border-zinc-200">
@@ -57,13 +57,26 @@
         </flux:navbar>
 
         <flux:dropdown position="top" align="start">
-            <flux:profile avatar="https://fluxui.dev/img/demo/user.png" />
+            <button
+                type="button"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-white"
+                aria-label="{{ __('Account settings menu') }}"
+                data-test="student-menu-button"
+            >
+                <x-settings-gear-icon />
+            </button>
 
             <flux:menu>
                 <flux:menu.radio.group>
                     <flux:menu.item icon="at-symbol" class="text-inherit">{{ auth()->user()->email }}</flux:menu.item>
                     <flux:menu.item icon="user" class="">{{ auth()->user()->name }}</flux:menu.item>
                 </flux:menu.radio.group>
+
+                <flux:menu.separator />
+
+                <flux:menu.item :href="route('profile.edit')" icon="cog-6-tooth" wire:navigate>
+                    {{ __('Settings') }}
+                </flux:menu.item>
 
                 <flux:menu.separator />
 
@@ -121,7 +134,51 @@
         </flux:sidebar.nav>
     </flux:sidebar>
 
+    {{-- Mobile nav lives at the end of the layout; main gets bottom padding. --}}
     {{ $slot }}
+
+    {{-- Mobile student navigation (desktop navbar/drawer remain unchanged). --}}
+    <nav class="ig-student-nav lg:hidden" aria-label="Student shortcuts">
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'is-current' : '' }}"
+            @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5 9.5V21h14V9.5" />
+                <path d="M9.5 21v-6h5v6" />
+            </svg>
+            Home
+        </a>
+        <a href="{{ route('my-courses') }}" class="{{ request()->routeIs('my-courses', 'my-course', 'learn.*') ? 'is-current' : '' }}"
+            @if (request()->routeIs('my-courses', 'my-course', 'learn.*')) aria-current="page" @endif>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17.5H6.5A2.5 2.5 0 0 0 4 22Z" />
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M8 7h8M8 11h5" />
+            </svg>
+            My Courses
+        </a>
+        <a href="{{ route('courses') }}" class="{{ request()->routeIs('courses', 'course.show') ? 'is-current' : '' }}"
+            @if (request()->routeIs('courses', 'course.show')) aria-current="page" @endif>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.2-3.2" />
+            </svg>
+            Explore
+        </a>
+        <a href="{{ route('get-certificates') }}" class="{{ request()->routeIs('get-certificates') ? 'is-current' : '' }}"
+            @if (request()->routeIs('get-certificates')) aria-current="page" @endif>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8.5 12 3l9 5.5-9 5.5Z" />
+                <path d="M7 11v5.2c0 .8 2.2 2.3 5 2.3s5-1.5 5-2.3V11" />
+                <path d="M21 8.5V15" />
+            </svg>
+            Certificates
+        </a>
+    </nav>
 
 
     <script src="{{ asset('assets/highlight/highlight.min.js') }}"></script>

@@ -520,6 +520,7 @@ select:focus[data-flux-control] {
     align-items: flex-start;
     gap: 12px;
     width: 100%;
+    min-height: 44px;
     text-align: left;
     padding: 10px 12px;
     border-radius: 12px;
@@ -1042,6 +1043,23 @@ button:focus-visible {
     overflow-wrap: anywhere;
 }
 
+/* Callout blocks: comfortable reading on phones */
+.ig-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 20px;
+    border-radius: 16px;
+}
+
+.ig-callout p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
 /* Responsive lesson typography: smaller on phones, comfortable on desktop */
 @media (max-width: 640px) {
     .ig-read .lesson-cell-text {
@@ -1073,6 +1091,17 @@ button:focus-visible {
         padding: 12px;
     }
 
+    .ig-callout {
+        padding: 14px 15px;
+        gap: 10px;
+        border-radius: 14px;
+    }
+
+    .ig-callout p {
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
 }
 
 @media (min-width: 641px) {
@@ -1093,6 +1122,113 @@ button:focus-visible {
     max-width: 100%;
 }
 
+/* ================= Student mobile bottom navigation =================
+   A compact, thumb-friendly way for learners to move between the four
+   primary destinations. The desktop navbar and mobile drawer stay intact;
+   this is additive and only renders on the student layout. */
+.ig-student-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.97);
+    border-top: 1px solid var(--ig-line);
+    box-shadow: 0 -8px 24px rgba(26, 36, 51, 0.07);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.ig-student-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px 2px;
+    border-radius: 12px;
+    color: var(--ig-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ig-student-nav a svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.9;
+}
+
+.ig-student-nav a.is-current {
+    color: var(--ig-learn);
+    background: rgba(37, 99, 235, 0.09);
+}
+
+.ig-student-nav a:active {
+    transform: scale(0.97);
+}
+
+/* Unlayered component rules beat Tailwind utilities, so hide explicitly. */
+@media (min-width: 1024px) {
+    .ig-student-nav {
+        display: none !important;
+    }
+}
+
+/* Small phones (320px–380px): tighten controls so nothing crowds. */
+@media (max-width: 380px) {
+    .ig-btn {
+        padding: 11px 16px;
+        font-size: 14px;
+    }
+
+    .ig-student-nav a {
+        font-size: 10px;
+        min-height: 48px;
+    }
+}
+
+/* Student dashboard cards use nearly the full phone width without changing
+   the desktop page gutters or course grid. */
+@media (max-width: 639px) {
+    .ig-student-dashboard {
+        width: 100%;
+        padding-inline: 8px;
+    }
+
+    .ig-student-dashboard .ig-card,
+    .ig-student-dashboard .ig-card > div {
+        min-width: 0;
+    }
+
+    .ig-student-dashboard .ig-card h2,
+    .ig-student-dashboard .ig-card h3,
+    .ig-student-dashboard .ig-card p {
+        overflow-wrap: anywhere;
+    }
+
+    .ig-student-dashboard .ig-card .ig-chip {
+        max-width: calc(50% - 1.5rem);
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .ig-student-dashboard .ig-card .ig-btn {
+        max-width: 100%;
+        white-space: normal;
+        text-align: center;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ig-boot-track > span {
         animation: none;
@@ -1102,6 +1238,7 @@ button:focus-visible {
     .ig-card-hover:hover,
     .ig-btn,
     .ig-toc-item,
+    .ig-student-nav a,
     .ig-progress > span {
         transition: none;
     }

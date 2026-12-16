@@ -5,10 +5,11 @@ namespace App\Listeners;
 use App\Models\User;
 use App\Services\CresciasNotifier;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Cache;
 
 /**
- * Keeps a lightweight sign-in audit trail and alerts a returning user when
- * their account is used from a new IP address.
+ * Keeps a lightweight sign-in audit trail and emails a notification for every
+ * successful sign-in (students, educators and administrators).
  */
 class RecordUserLogin
 {
@@ -21,18 +22,29 @@ class RecordUserLogin
         }
 
         $ip = request()->ip();
-        $previousIp = $user->last_login_ip;
-        $hadSignedInBefore = $user->last_login_at !== null;
 
         $user->forceFill([
             'last_login_at' => now(),
             'last_login_ip' => $ip,
         ])->saveQuietly();
 
-        // Never email on the very first sign-in (the welcome email covers it),
-        // and never twice for the same address.
-        if ($hadSignedInBefore && $previousIp !== null && $previousIp !== $ip) {
-            CresciasNotifier::loginAlert($user, $ip);
+        // A login event must produce exactly one notification. The cache guard
+        // also protects against a guard/Event double-dispatch within the same
+        // request. Keyed by the real session when available, otherwise by the
+        // request fingerprint and minute.
+        $sessionId = request()->hasSession() ? request()->session()->getId() : 'no-session';
+        $dedupeKey = 'login-alert:'.sha1(implode('|', [
+            (string) $user->getKey(),
+            (string) $sessionId,
+            (string) $ip,
+            (string) request()->userAgent(),
+            now()->format('Y-m-d H:i'),
+        ]));
+
+        if (! Cache::add($dedupeKey, true, 60)) {
+            return;
         }
+
+        CresciasNotifier::loginAlert($user, $ip);
     }
 }

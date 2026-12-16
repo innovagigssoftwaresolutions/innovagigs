@@ -115,7 +115,7 @@
     @else
         <button wire:click="submitQuiz" wire:confirm="Are you sure you want to submit your quiz?"
             wire:loading.attr="disabled" wire:target="submitQuiz"
-            class="ig-btn ig-btn-primary" style="min-height: 46px;">
+            class="ig-btn ig-btn-primary w-full sm:w-auto" style="min-height: 46px;">
             <span wire:loading wire:target="submitQuiz" class="ig-spinner"></span>
             <span wire:loading.remove wire:target="submitQuiz">Check answers</span>
             <span wire:loading wire:target="submitQuiz">Checking…</span>

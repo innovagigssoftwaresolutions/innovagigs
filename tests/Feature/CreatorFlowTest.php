@@ -632,3 +632,66 @@ test('course is only publicly visible after an administrator approves the submis
     $this->get(route('courses'))->assertSee('Publish Me');
     $this->get(route('course.show', 'publish-me-course'))->assertOk()->assertSee('Publish Me');
 });
+
+test('approving an existing account preserves the password it already uses', function () {
+    Mail::fake();
+
+    $admin = User::factory()->create(['email' => 'admin.existing@example.com']);
+    $admin->forceFill(['role' => 'admin'])->save();
+
+    $creator = User::factory()->create([
+        'email' => 'existing.edu@example.com',
+        'role' => 'user',
+        'password' => Hash::make('my-existing-password'),
+    ]);
+    $originalHash = $creator->password;
+
+    $app = EducatorApplication::create([
+        'name' => 'Existing Edu',
+        'email' => 'existing.edu@example.com',
+        'phone' => '+2348000000000',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.educator-applications.approve', $app))->assertRedirect();
+
+    $creator->refresh();
+
+    expect($creator->role)->toBe('creator')
+        ->and($creator->password)->toBe($originalHash)
+        ->and($creator->must_change_password)->toBeFalse();
+
+    Mail::assertQueued(EducatorApplicationApproved::class, function (EducatorApplicationApproved $mail) {
+        $html = $mail->render();
+
+        return $mail->usedExistingPassword === true
+            && $mail->temporaryPassword === null
+            && str_contains($html, 'has not been changed')
+            && str_contains($html, '/creator/login');
+    });
+});
+
+test('application received email says applying does not grant access', function () {
+    Mail::fake();
+
+    Livewire::test(ApplicationForm::class)
+        ->set('name', 'No Access Yet')
+        ->set('email', 'no.access@example.com')
+        ->set('phone', '+2348012345678')
+        ->call('submit');
+
+    Mail::assertQueued(EducatorApplicationReceived::class, function (EducatorApplicationReceived $mail) {
+        return str_contains($mail->render(), 'does not grant access');
+    });
+});
+
+test('the expired session page is friendly and branded', function () {
+    $html = view('errors.419')->render();
+
+    expect($html)
+        ->toContain('Crescias')
+        ->toContain('Your session has expired')
+        ->toContain('Sign in again')
+        ->toContain(route('creator.login'))
+        ->toContain(route('admin.login'));
+});

@@ -1,4 +1,9 @@
 <x-layouts.auth>
+    @php
+        $account = \App\Support\AccountContext::fromRequest(request());
+        $loginRoute = \App\Support\AccountContext::loginRoute($account);
+    @endphp
+
     <div class="flex flex-col gap-6">
         <x-auth-header :title="__('Reset password')" :description="__('Please enter your new password below')" />
 
@@ -9,6 +14,8 @@
             @csrf
             <!-- Token -->
             <input type="hidden" name="token" value="{{ request()->route('token') }}">
+            <!-- Account context (student / creator / admin) -->
+            <input type="hidden" name="account" value="{{ $account }}">
 
             <!-- Email Address -->
             <flux:input
@@ -48,5 +55,10 @@
                 </flux:button>
             </div>
         </form>
+
+        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-400">
+            <span>{{ __('Or, return to') }}</span>
+            <flux:link :href="route($loginRoute)" wire:navigate>{{ __('log in') }}</flux:link>
+        </div>
     </div>
 </x-layouts.auth>
