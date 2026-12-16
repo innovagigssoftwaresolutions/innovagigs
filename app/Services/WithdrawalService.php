@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\EducatorKycSubmission;
 use App\Models\EducatorPayoutProfile;
+use App\Models\Creators;
 use App\Models\Wallet;
 use App\Models\WalletLedgerEntry;
 use App\Models\Withdrawal;
@@ -39,6 +40,14 @@ class WithdrawalService
                 ->first();
             if (! $kyc) {
                 throw new RuntimeException('Approved educator KYC is required.');
+            }
+
+            $creator = Creators::query()->findOrFail($creatorId);
+            if ($creator->countryCode() !== strtoupper($kyc->country)) {
+                throw new RuntimeException('The verified KYC country must match the creator profile country.');
+            }
+            if (! $creator->isNigerian() && $currency !== 'USD') {
+                throw new RuntimeException('Non-Nigerian educators can withdraw in USD only.');
             }
 
             $profile = EducatorPayoutProfile::whereKey($payoutProfileId)

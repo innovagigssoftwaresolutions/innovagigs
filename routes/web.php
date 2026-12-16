@@ -21,6 +21,9 @@ Route::middleware('auth')->group(function () {
         ->name('payment.success');
     Route::get('payment/cancel/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'cancel'])
         ->name('payment.cancel');
+    Route::get('payment/status/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'status'])
+        ->middleware('throttle:30,1')
+        ->name('payment.status');
 });
 
 require __DIR__.'/home.php';

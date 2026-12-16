@@ -30,7 +30,7 @@
                             </span>
                             <span class="ig-chip absolute right-3 top-3"
                                 style="background: rgba(6,15,36,.65); color: #fff; border-color: rgba(255,255,255,.25); backdrop-filter: blur(6px);">
-                                {{ (float) ($course['price'] ?? 0) > 0 ? '₦' . number_format((float) $course['price'], 0) : 'Free' }}
+                                {{ (float) ($course['price'] ?? 0) > 0 ? (($course['price_currency'] ?? 'NGN') === 'USD' ? '$' . number_format((float) $course['price'], 2) : '₦' . number_format((float) $course['price'], 0)) : 'Free' }}
                             </span>
                         </div>
 

@@ -2,20 +2,20 @@
 
 namespace App\Models;
 
-use App\Models\Enrollment;
 use App\Notifications\QueuedResetPassword;
 use App\Notifications\QueuedVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Fortify\TwoFactorAuthenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
 
     /**
@@ -101,24 +101,20 @@ class User extends Authenticatable implements MustVerifyEmail
             ->exists();
     }
 
-    /**
-     * An educator ("creator") is a user whose email is registered in the
-     * creators table (the canonical link), or who carries the creator/admin
-     * role, or who is linked via creators.user_id. Any one match grants
-     * creator access — this keeps old and new rows working.
-     */
+    /** Check the role, canonical user link, or an unlinked legacy email row. */
     public function isCreator(): bool
     {
         if (in_array($this->role ?? null, ['creator', 'admin'], true)) {
             return true;
         }
 
-        if (Creators::where('email', $this->email)->exists()) {
+        if ($this->id && Creators::where('user_id', $this->id)->exists()) {
             return true;
         }
 
-        return $this->id
-            && Creators::where('user_id', $this->id)->exists();
+        return Creators::whereNull('user_id')
+            ->where('email', $this->email)
+            ->exists();
     }
 
     public function isAdmin(): bool

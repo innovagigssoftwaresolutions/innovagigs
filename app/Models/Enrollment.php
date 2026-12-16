@@ -30,4 +30,21 @@ class Enrollment extends Model
     {
         return $this->belongsTo(Course::class);
     }
+
+    public function payment()
+    {
+        return $this->belongsTo(Payment::class);
+    }
+
+    public function paidAmountLabel(): string
+    {
+        $currency = strtoupper((string) ($this->payment?->currency ?? 'NGN'));
+        $symbol = match ($currency) {
+            'NGN' => '₦',
+            'USD' => '$',
+            default => $currency.' ',
+        };
+
+        return $symbol.number_format((float) $this->price_paid, 2);
+    }
 }

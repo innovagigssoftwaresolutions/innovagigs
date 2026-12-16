@@ -51,7 +51,7 @@ class Browse extends Component
         // Column-limited eager loads: cards only need creator identity,
         // published lesson counts, and rating aggregates — never SELECT *.
         $query = Course::visible()->with([
-            'creator:id,name,avatar',
+            'creator:id,name,avatar,meta',
             'modules:id,course_id,published',
             'modules.lessons:id,module_id,published',
         ]);

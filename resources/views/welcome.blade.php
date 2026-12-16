@@ -82,7 +82,7 @@
                     <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($courses))
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="home-course-rail" role="region" aria-label="Scroll recently uploaded courses" tabindex="0">
                         @foreach ($courses as $course)
                             <x-learn.course-card :course="$course" :public="true" />
                         @endforeach
@@ -107,7 +107,7 @@
                     <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($mostPurchased))
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="home-course-rail" role="region" aria-label="Scroll most purchased courses" tabindex="0">
                         @foreach ($mostPurchased as $course)
                             <x-learn.course-card :course="$course" :public="true" />
                         @endforeach
@@ -132,7 +132,7 @@
                     <a href="{{ route('courses') }}" class="ig-meta font-bold hover:underline text-[13px] shrink-0 inline-flex items-center py-1.5 -my-1.5">View all →</a>
                 </div>
                 @if (!empty($topRated))
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="home-course-rail" role="region" aria-label="Scroll highest rated courses" tabindex="0">
                         @foreach ($topRated as $course)
                             <x-learn.course-card :course="$course" :public="true" />
                         @endforeach

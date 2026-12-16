@@ -87,9 +87,17 @@
                     <textarea wire:model="description" rows="2" class="w-full rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);"></textarea>
                 </div>
                 <div class="flex flex-wrap items-end gap-3">
+                    @if($isNigerian)
                     <div>
-                        <label class="block text-[13px] font-bold mb-1">Price (₦, 0 = free)</label>
-                        <input type="number" min="0" step="0.01" wire:model="price" class="w-36 rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);">
+                        <label class="block text-[13px] font-bold mb-1">NGN price</label>
+                        <input type="number" min="0" step="0.01" wire:model="priceNgn" class="w-36 rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);">
+                        @error('priceNgn') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+                    </div>
+                    @endif
+                    <div>
+                        <label class="block text-[13px] font-bold mb-1">USD price</label>
+                        <input type="number" min="0" step="0.01" wire:model="priceUsd" class="w-36 rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);">
+                        @error('priceUsd') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                     </div>
                     <button class="ig-btn ig-btn-ghost" wire:loading.attr="disabled" wire:target="saveBasics,thumbnailUpload" style="font-size: 13px; min-height: 38px;">
                         <span wire:loading.remove wire:target="saveBasics,thumbnailUpload">Save details</span><span wire:loading wire:target="saveBasics,thumbnailUpload">Saving…</span>

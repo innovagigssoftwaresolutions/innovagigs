@@ -48,7 +48,7 @@ class CoursePage extends Component
         // decides access; an unknown slug always 404s.
         $this->course = Course::where('slug', $slug)
             ->with([
-                'creator:id,name,avatar,bio',
+                'creator:id,name,avatar,bio,meta',
                 'modules' => fn ($q) => $q->select('id', 'course_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
                 'modules.lessons' => fn ($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
             ])
@@ -94,7 +94,7 @@ class CoursePage extends Component
 
         $this->related = Course::visible()
             ->where('id', '!=', $this->course->id)
-            ->with(['creator:id,name,avatar', 'modules:id,course_id,published', 'modules.lessons:id,module_id,published'])
+            ->with(['creator:id,name,avatar,meta', 'modules:id,course_id,published', 'modules.lessons:id,module_id,published'])
             ->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->visible()], 'rating')
             ->withCount(['reviews as reviews_count' => fn ($q) => $q->visible()])
             ->latest()

@@ -38,15 +38,19 @@ class ReconcilePaymentsJob implements ShouldQueue
             })
             ->limit(100)
             ->get()
-            ->each(function (Payment $payment) use ($bachs, $finalizer) {
+            ->each(function (Payment $payment) use ($bachs) {
                 try {
                     $checkout = $bachs->retrieveCheckout($payment->gateway_checkout_id);
                     $status = strtolower((string) ($checkout['status'] ?? ''));
                     $charge = $checkout['charge'] ?? null;
                     $chargeStatus = strtolower((string) ($charge['status'] ?? ''));
 
-                    if (in_array($chargeStatus, ['succeeded', 'accepted', 'overpaid'], true)) {
-                        $finalizer->finalizeSuccessful($payment, $checkout);
+                    if (in_array($chargeStatus, ['succeeded', 'accepted', 'overpaid'], true)
+                        || strtolower((string) ($checkout['payment_status'] ?? '')) === 'succeeded') {
+                        $payment->update([
+                            'status' => Payment::REQUIRES_VERIFICATION,
+                            'last_reconciliation_at' => now(),
+                        ]);
                     } elseif (in_array($status, ['expired', 'cancelled'], true)
                         || in_array($chargeStatus, ['failed', 'incomplete'], true)) {
                         $finalizer->markFailed(
@@ -74,5 +78,17 @@ class ReconcilePaymentsJob implements ShouldQueue
                     ]);
                 }
             });
+
+        if ($finalizer->hasMaturedPendingEarnings()) {
+            try {
+                $balanceResponse = $bachs->retrieveBalances();
+                $finalizer->releaseSettledEarnings($balanceResponse['balances']);
+            } catch (\Throwable $e) {
+                Log::warning('Bachs available-balance reconciliation failed.', [
+                    'exception_class' => $e::class,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

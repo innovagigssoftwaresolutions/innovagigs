@@ -111,6 +111,28 @@ class Course extends Model
         return $this->moderation_status === self::STATUS_PUBLISHED;
     }
 
+    public function publicPriceCurrency(): string
+    {
+        return $this->creator->isNigerian() ? 'NGN' : 'USD';
+    }
+
+    public function priceForCurrency(string $currency): ?string
+    {
+        $currency = strtoupper($currency);
+
+        if ($currency === 'NGN') {
+            if (! $this->creator->isNigerian()) {
+                return null;
+            }
+
+            return $this->price_ngn !== null ? (string) $this->price_ngn : ($this->price !== null ? (string) $this->price : null);
+        }
+
+        return $currency === 'USD' && $this->price_usd !== null
+            ? (string) $this->price_usd
+            : null;
+    }
+
     public function needsResubmission(): bool
     {
         return in_array($this->moderation_status, [
@@ -217,6 +239,8 @@ class Course extends Model
             'description' => $this->description,
             'thumbnail' => $this->thumbnail,
             'price' => (string) $this->price,
+            'price_ngn' => $this->price_ngn !== null ? (string) $this->price_ngn : null,
+            'price_usd' => $this->price_usd !== null ? (string) $this->price_usd : null,
             'version' => $this->version,
             'meta' => $this->meta,
             'modules' => $modules,

@@ -39,6 +39,19 @@ class creators extends Model
         return $this->hasOne(CreatorBachsAccount::class, 'creator_id');
     }
 
+    public function countryCode(): string
+    {
+        $meta = is_array($this->meta) ? $this->meta : [];
+        $country = strtoupper(trim((string) ($meta['country'] ?? 'NG')));
+
+        return preg_match('/^[A-Z]{2}$/', $country) === 1 ? $country : 'NG';
+    }
+
+    public function isNigerian(): bool
+    {
+        return $this->countryCode() === 'NG';
+    }
+
     /**
      * Display name resolves through the linked user account,
      * falling back to the stored name column for legacy rows.

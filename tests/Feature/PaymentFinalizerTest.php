@@ -56,6 +56,8 @@ it('finalizes a successful payment once and creates one wallet credit and enroll
             'status' => 'success',
             'amount' => '100.00',
             'currency' => 'USD',
+            'settlement_amount' => '98.00',
+            'settlement_currency' => 'USD',
             'processing_fee' => '2.00',
             'processing_fee_currency' => 'USD',
             'fee_bearer' => 'merchant',
@@ -78,15 +80,41 @@ it('finalizes a successful payment once and creates one wallet credit and enroll
     expect($payment->status)->toBe(Payment::SUCCESSFUL)
         ->and($payment->processing_fee)->toBe('2.00')
         ->and($payment->processing_fee_currency)->toBe('USD')
-        ->and($payment->commission_amount)->toBe('20.00')
-        ->and($payment->educator_net)->toBe('80.00');
+        ->and($payment->processing_fee_bearer)->toBe('merchant')
+        ->and($payment->settlement_amount)->toBe('98.00')
+        ->and($payment->settlement_currency)->toBe('USD')
+        ->and($payment->commission_amount)->toBe('19.60')
+        ->and($payment->educator_net)->toBe('78.40');
 
     expect(Wallet::where('creator_id', $creator->id)->where('currency', 'USD')->value('available_amount'))
-        ->toBe('80.00');
+        ->toBe('0.00')
+        ->and(Wallet::where('creator_id', $creator->id)->where('currency', 'USD')->value('pending_amount'))
+        ->toBe('78.40');
     expect(WalletLedgerEntry::where('source_type', Payment::class)->where('source_id', $payment->id)->count())
         ->toBe(1);
     expect(Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->count())
         ->toBe(1);
+
+    $payment->update(['earnings_available_at' => now()->subMinute()]);
+    $finalizer = app(PaymentFinalizer::class);
+    expect($finalizer->hasMaturedPendingEarnings())->toBeTrue()
+        ->and($finalizer->releaseSettledEarnings([
+            ['currency' => 'USD', 'available_balance' => '50.00'],
+        ]))->toBe(0);
+
+    expect(Wallet::where('creator_id', $creator->id)->where('currency', 'USD')->value('pending_amount'))
+        ->toBe('78.40')
+        ->and($finalizer->releaseSettledEarnings([
+            ['currency' => 'USD', 'available_balance' => '78.40'],
+        ]))->toBe(1);
+
+    expect(Wallet::where('creator_id', $creator->id)->where('currency', 'USD')->value('available_amount'))
+        ->toBe('78.40')
+        ->and(Wallet::where('creator_id', $creator->id)->where('currency', 'USD')->value('pending_amount'))
+        ->toBe('0.00')
+        ->and($payment->fresh()->earnings_released_at)->not->toBeNull()
+        ->and(WalletLedgerEntry::where('source_type', Payment::class)->where('source_id', $payment->id)->count())
+        ->toBe(3);
 });
 
 it('marks a failed collection without enrolling the student or crediting the educator', function () {

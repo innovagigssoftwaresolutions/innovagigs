@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Creator;
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -11,16 +12,21 @@ class Profile extends Component
     use ResolvesCreator, WithFileUploads;
 
     public string $name = '';
+    public string $country = 'NG';
     public string $phone = '';
+
     public string $bio = '';
+
     public $avatarUpload = null;
 
     public function mount(): void
     {
         $user = auth()->user();
         $profile = $this->creatorProfile();
+        Gate::authorize('view', $profile);
 
         $this->name = $user->name;
+        $this->country = $profile->countryCode();
         $this->phone = $profile->phone ?? '';
         $this->bio = $profile->bio ?? '';
     }
@@ -34,13 +40,11 @@ class Profile extends Component
     {
         $profile = $this->creatorProfile();
 
-        // A creator may only save their own profile (CreatorsPolicy).
-        // creatorProfile() is auth-derived, so this always passes in normal
-        // use — it exists to block forged Livewire requests.
-        \Illuminate\Support\Facades\Gate::authorize('update', $profile);
+        Gate::authorize('update', $profile);
 
         $this->validate([
             'name' => 'required|string|max:255',
+            'country' => ['required', 'string', 'size:2', 'regex:/^[A-Za-z]{2}$/'],
             'phone' => 'nullable|string|max:30',
             'bio' => 'nullable|string|max:1000',
             'avatarUpload' => 'nullable|image|max:2048',
@@ -49,9 +53,12 @@ class Profile extends Component
         $user = auth()->user();
         $user->forceFill(['name' => trim($this->name)])->save();
 
-        $profile = $this->creatorProfile();
+        $meta = is_array($profile->meta) ? $profile->meta : [];
+        $meta['country'] = strtoupper(trim($this->country));
+
         $data = [
             'name' => trim($this->name),
+            'meta' => $meta,
             'phone' => trim($this->phone) ?: null,
             'bio' => trim($this->bio) ?: null,
         ];

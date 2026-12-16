@@ -13,6 +13,9 @@ class CreatorsObserver
         Cache::forget('home:educators');
         Cache::forget('home:counts');
         Cache::forget('browse:educators');
+        Cache::forget('home:top_rated');
+        Cache::forget('home:latest');
+        Cache::forget('home:most_purchased');
     }
 
     public function deleted(Creators $creator): void
@@ -20,5 +23,8 @@ class CreatorsObserver
         Cache::forget('home:educators');
         Cache::forget('home:counts');
         Cache::forget('browse:educators');
+        Cache::forget('home:top_rated');
+        Cache::forget('home:latest');
+        Cache::forget('home:most_purchased');
     }
 }

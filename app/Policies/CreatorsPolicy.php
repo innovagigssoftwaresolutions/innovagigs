@@ -16,7 +16,7 @@ class CreatorsPolicy
         return null;
     }
 
-    /** A creator row belongs to the user linked by user_id or email. */
+    /** A linked creator row belongs only to its linked user; email is legacy-only. */
     public function view(User $user, Creators $creator): bool
     {
         return $this->owns($user, $creator);
@@ -29,8 +29,8 @@ class CreatorsPolicy
 
     private function owns(User $user, Creators $creator): bool
     {
-        if ($creator->user_id !== null && (int) $creator->user_id === (int) $user->id) {
-            return true;
+        if ($creator->user_id !== null) {
+            return (int) $creator->user_id === (int) $user->id;
         }
 
         return strcasecmp((string) $creator->email, (string) $user->email) === 0;

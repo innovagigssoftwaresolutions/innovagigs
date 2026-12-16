@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Creators;
 use App\Models\CourseReviews;
 use App\Models\Creators;
 use App\Models\Enrollment;
+use App\Models\Payment;
 use App\Models\User;
 use Livewire\Component;
 
@@ -146,10 +147,18 @@ class Show extends Component
         $publishedCourses = $creator->courses()->where('published', true)->whereNull('suspended_at')->count();
 
         $purchases = $courseIds->isNotEmpty()
-            ? Enrollment::whereIn('course_id', $courseIds)->with(['user:id,name,email', 'course:id,name'])->latest()->take(10)->get()
+            ? Enrollment::whereIn('course_id', $courseIds)->with(['user:id,name,email', 'course:id,name', 'payment:id,currency'])->latest()->take(10)->get()
             : collect();
         $purchaseCount = $courseIds->isNotEmpty() ? Enrollment::whereIn('course_id', $courseIds)->where('active', true)->count() : 0;
-        $income = $courseIds->isNotEmpty() ? (float) Enrollment::whereIn('course_id', $courseIds)->where('active', true)->sum('price_paid') : 0.0;
+        $earningsByCurrency = $courseIds->isNotEmpty()
+            ? Payment::query()
+                ->where('creator_id', $creator->id)
+                ->where('status', Payment::SUCCESSFUL)
+                ->whereNotNull('settlement_currency')
+                ->selectRaw('settlement_currency, SUM(educator_net) AS total')
+                ->groupBy('settlement_currency')
+                ->pluck('total', 'settlement_currency')
+            : collect();
 
         $reviewsCount = $courseIds->isNotEmpty() ? CourseReviews::whereIn('course_id', $courseIds)->whereNull('hidden_at')->count() : 0;
         $averageRating = ($courseIds->isNotEmpty() && $reviewsCount > 0)
@@ -158,7 +167,7 @@ class Show extends Component
 
         return view('livewire.admin.creators.show', compact(
             'creator', 'user', 'courses', 'totalCourses', 'publishedCourses',
-            'purchases', 'purchaseCount', 'income', 'reviewsCount', 'averageRating'
+            'purchases', 'purchaseCount', 'earningsByCurrency', 'reviewsCount', 'averageRating'
         ))->layout('components.layouts.admin', ['title' => 'Creator — '.$creator->name]);
     }
 }

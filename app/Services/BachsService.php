@@ -80,6 +80,23 @@ class BachsService
         return $result;
     }
 
+    public function retrieveBalances(): array
+    {
+        $response = $this->client()->get(rtrim(config('bachs.base_url'), '/').'/v1/balances');
+
+        if (! $response->successful()) {
+            $this->logFailure('balances.retrieve', $response);
+            throw new RuntimeException('Bachs could not retrieve account balances.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result) || ! is_array($result['balances'] ?? null)) {
+            throw new RuntimeException('Bachs returned an invalid balances response.');
+        }
+
+        return $result;
+    }
+
     public function verifyWebhook(string $rawBody, ?string $timestamp, ?string $signatureV2, ?string $legacySignature): bool
     {
         $secret = (string) config('bachs.webhook_secret');
@@ -176,10 +193,43 @@ class BachsService
 
     private function logFailure(string $operation, Response $response): void
     {
-        Log::warning('Bachs API request was rejected.', [
+        $context = [
             'operation' => $operation,
             'http_status' => $response->status(),
-            'provider_error_code' => $response->json('error_code'),
-        ]);
+            'provider_error_code' => $this->safeProviderToken($response->json('error_code')),
+        ];
+        $errors = $response->json('errors');
+        if (! is_array($errors)) {
+            $errors = $response->json('details.errors');
+        }
+
+        if (is_array($errors)) {
+            $context['validation_errors'] = collect($errors)
+                ->filter(fn ($error) => is_array($error))
+                ->map(function (array $error) {
+                    return array_filter([
+                        'field' => $this->safeProviderToken($error['field'] ?? null),
+                        'type' => $this->safeProviderToken($error['type'] ?? null),
+                        'code' => $this->safeProviderToken($error['code'] ?? null),
+                    ], fn ($value) => $value !== null);
+                })
+                ->filter()
+                ->take(10)
+                ->values()
+                ->all();
+        }
+
+        Log::warning('Bachs API request was rejected.', $context);
+    }
+
+    private function safeProviderToken(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = substr($value, 0, 80);
+
+        return preg_match('/^[A-Za-z0-9_.\[\]-]+$/', $value) === 1 ? $value : null;
     }
 }

@@ -36,7 +36,7 @@ class CourseDetails extends Component
         $this->slug = $slug;
 
         $this->course = Course::with([
-            'creator:id,name,avatar,bio',
+            'creator:id,name,avatar,bio,meta',
             'modules' => function ($q) {
                 $q->where('published', true)
                     ->orderBy('order');

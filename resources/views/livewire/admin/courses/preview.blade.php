@@ -58,7 +58,17 @@
 
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 mt-4 text-[13px]">
                         <div><dt class="ig-meta text-[12px]">Instructor</dt><dd class="font-bold break-words">{{ $course->creator->name ?? '—' }}</dd></div>
-                        <div><dt class="ig-meta text-[12px]">Price</dt><dd class="font-bold">₦{{ number_format((float) $course->price, 2) }}</dd></div>
+                        <div>
+                            <dt class="ig-meta text-[12px]">Prices</dt>
+                            <dd class="font-bold">
+                                @if($course->price_ngn !== null || $course->creator?->isNigerian())
+                                    <span class="block">₦{{ number_format((float) ($course->price_ngn ?? $course->price), 2) }}</span>
+                                @endif
+                                @if($course->price_usd !== null)
+                                    <span class="block">${{ number_format((float) $course->price_usd, 2) }}</span>
+                                @endif
+                            </dd>
+                        </div>
                         @if ($course->meta['level'] ?? null)
                             <div><dt class="ig-meta text-[12px]">Level</dt><dd class="font-bold">{{ $course->meta['level'] }}</dd></div>
                         @endif

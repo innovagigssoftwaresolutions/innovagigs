@@ -19,7 +19,7 @@ Route::get('/', function () {
         // real average rating (then review count). Unrated courses excluded.
         return \App\Models\Course::visible()
             ->with([
-                'creator:id,name,avatar',
+                'creator:id,name,avatar,meta',
                 'modules:id,course_id,published',
                 'modules.lessons:id,module_id,published',
             ])
@@ -39,7 +39,7 @@ Route::get('/', function () {
     $latestCourses = \Illuminate\Support\Facades\Cache::remember('home:latest', 3600, function () {
         return \App\Models\Course::visible()
             ->with([
-                'creator:id,name,avatar',
+                'creator:id,name,avatar,meta',
                 'modules:id,course_id,published',
                 'modules.lessons:id,module_id,published',
             ])
@@ -58,7 +58,7 @@ Route::get('/', function () {
     $mostPurchased = \Illuminate\Support\Facades\Cache::remember('home:most_purchased', 3600, function () {
         return \App\Models\Course::visible()
             ->with([
-                'creator:id,name,avatar',
+                'creator:id,name,avatar,meta',
                 'modules:id,course_id,published',
                 'modules.lessons:id,module_id,published',
             ])

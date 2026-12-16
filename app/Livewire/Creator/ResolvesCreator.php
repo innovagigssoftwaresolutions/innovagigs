@@ -10,25 +10,20 @@ trait ResolvesCreator
 
     /**
      * Resolve the creator profile for the signed-in user.
-     * Prefers the canonical email link, then the user_id link,
-     * creating a profile row only when neither exists.
-     *
-     * Memoized per Livewire request: render() can run multiple times
-     * per update, and without this every render cost 1-3 queries.
+     * Memoized per Livewire request because render() can run more than once.
      */
     public function creatorProfile(): Creators
     {
-        if ($this->resolvedCreator) {
+        $user = auth()->user();
+
+        if ($this->resolvedCreator && (int) $this->resolvedCreator->user_id === (int) $user->id) {
             return $this->resolvedCreator;
         }
 
-        $user = auth()->user();
-
-        $profile = Creators::where('email', $user->email)->first()
-            ?? Creators::where('user_id', $user->id)->first();
+        $profile = Creators::where('user_id', $user->id)->first()
+            ?? Creators::whereNull('user_id')->where('email', $user->email)->first();
 
         if ($profile) {
-            // Backfill the user_id link (and phone gap) without touching anything else.
             if (! $profile->user_id) {
                 $profile->forceFill(['user_id' => $user->id])->save();
             }

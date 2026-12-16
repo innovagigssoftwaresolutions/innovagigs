@@ -17,7 +17,7 @@ class GetCertificates extends Component
         // Fetch completed courses for the authenticated user
         $this->completedCourses = $user->enrollments()
             ->where('progress_percent', 100)
-            ->with('course.creator') // Eager load course and its creator
+            ->with(['course.creator', 'payment']) // Eager load course, creator, and payment currency.
             ->get()
             ->map(function ($enrollment) {
                 $course = $enrollment->course;
@@ -27,6 +27,7 @@ class GetCertificates extends Component
                     'id' => $course->id,
                     'title' => $course->name,
                     'price' => $enrollment->price_paid,
+                    'price_currency' => $enrollment->payment?->currency ?? $course->publicPriceCurrency(),
                     'slug' => $course->slug,
                     'description' => $course->description,
                     'thumbnail' => $course->thumbnail,

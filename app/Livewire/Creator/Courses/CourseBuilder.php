@@ -21,6 +21,8 @@ class CourseBuilder extends Component
     public string $name = '';
     public string $description = '';
     public string $price = '0';
+    public string $priceNgn = '0';
+    public string $priceUsd = '0';
     public $thumbnailUpload = null;
     public ?string $thumbnailPreview = null;
 
@@ -79,6 +81,8 @@ class CourseBuilder extends Component
         $this->name = $course->name;
         $this->description = $course->description ?? '';
         $this->price = (string) ($course->price ?? 0);
+        $this->priceNgn = (string) ($course->price_ngn ?? $course->price ?? 0);
+        $this->priceUsd = (string) ($course->price_usd ?? 0);
     }
 
     // ---------- basics ----------
@@ -91,18 +95,35 @@ class CourseBuilder extends Component
 
     public function saveBasics(): void
     {
-        $this->validate([
+        $creator = $this->creatorProfile();
+        $rules = [
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:20000',
-            'price' => 'nullable|numeric|min:0|max:1000000',
+            'priceUsd' => 'nullable|numeric|min:0|max:1000000',
             'thumbnailUpload' => 'nullable|image|max:5120',
-        ]);
+        ];
+        if ($creator->isNigerian()) {
+            $rules['priceNgn'] = 'nullable|numeric|min:0|max:1000000';
+        }
+        $validated = $this->validate($rules);
+
+        $priceNgn = $creator->isNigerian()
+            ? ($validated['priceNgn'] ?? null)
+            : $this->course->price_ngn;
+        $priceUsd = $validated['priceUsd'] ?? null;
+        $legacyPrice = $creator->isNigerian()
+            ? ($priceNgn ?? $priceUsd ?? 0)
+            : ($priceUsd ?? $this->course->price ?? 0);
 
         $data = [
             'name' => trim($this->name),
             'description' => trim($this->description) ?: null,
-            'price' => (float) ($this->price ?: 0),
+            'price' => (float) $legacyPrice,
+            'price_usd' => $priceUsd !== null ? (float) $priceUsd : null,
         ];
+        if ($creator->isNigerian()) {
+            $data['price_ngn'] = $priceNgn !== null ? (float) $priceNgn : null;
+        }
 
         if ($this->thumbnailUpload) {
             $path = $this->thumbnailUpload->store('course-thumbnails', 'public');
@@ -392,6 +413,7 @@ class CourseBuilder extends Component
         return view('livewire.creator.courses.builder', [
             'modules' => $modules,
             'checklist' => $this->checklist(),
+            'isNigerian' => $this->creatorProfile()->isNigerian(),
         ])->layout('components.layouts.creator', ['title' => $this->course->name]);
     }
 }
