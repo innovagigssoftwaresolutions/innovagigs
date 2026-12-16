@@ -407,7 +407,7 @@ class CresciasNotifier
                 'Course' => $course->name,
                 'Instructor' => self::creatorName($course),
                 'Price paid' => (float) ($enrollment->price_paid ?? 0) > 0
-                    ? '₦'.number_format((float) $enrollment->price_paid, 2)
+                    ? $enrollment->paidAmountLabel()
                     : 'Free',
             ],
             actionText: 'Start learning',

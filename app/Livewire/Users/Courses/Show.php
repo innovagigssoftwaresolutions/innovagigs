@@ -22,7 +22,7 @@ class Show extends Component
         // Fetch last 10 enrolled courses with progress and creator details
         // (column-limited: cards only need identity + published structure).
         $enrollments = Enrollment::with([
-                'course.creator:id,name,avatar',
+                'course.creator:id,name,avatar,meta',
                 'course.modules:id,course_id,order,published',
                 'course.modules.lessons:id,module_id,published',
             ])

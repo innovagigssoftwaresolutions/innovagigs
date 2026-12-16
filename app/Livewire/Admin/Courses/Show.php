@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Courses;
 use App\Models\Course;
 use App\Models\CourseReviews;
 use App\Models\Enrollment;
+use App\Models\Payment;
 use App\Services\CourseModeration;
 use Livewire\Component;
 
@@ -147,7 +148,7 @@ class Show extends Component
     public function render()
     {
         $course = $this->course->fresh()->load([
-            'creator:id,user_id,name,email',
+            'creator:id,user_id,name,email,meta',
             'creator.user:id,email',
             'reviewer:id,name',
             'modules' => fn ($q) => $q->orderBy('order'),
@@ -156,7 +157,13 @@ class Show extends Component
         ]);
 
         $enrollmentCount = Enrollment::where('course_id', $course->id)->where('active', true)->count();
-        $revenue = (float) Enrollment::where('course_id', $course->id)->where('active', true)->sum('price_paid');
+        $settledSalesByCurrency = Payment::query()
+            ->where('course_id', $course->id)
+            ->where('status', Payment::SUCCESSFUL)
+            ->whereNotNull('settlement_currency')
+            ->selectRaw('settlement_currency, SUM(settlement_amount) AS total')
+            ->groupBy('settlement_currency')
+            ->pluck('total', 'settlement_currency');
         $reviewsCount = CourseReviews::where('course_id', $course->id)->whereNull('hidden_at')->count();
         $averageRating = $reviewsCount > 0
             ? round((float) CourseReviews::where('course_id', $course->id)->whereNull('hidden_at')->avg('rating'), 1)
@@ -174,7 +181,7 @@ class Show extends Component
         );
 
         return view('livewire.admin.courses.show', compact(
-            'course', 'enrollmentCount', 'revenue', 'reviewsCount', 'averageRating',
+            'course', 'enrollmentCount', 'settledSalesByCurrency', 'reviewsCount', 'averageRating',
             'moduleCount', 'lessonCount', 'cellCount', 'isSelfLinked'
         ))->layout('components.layouts.admin', ['title' => 'Course — '.$course->name]);
     }

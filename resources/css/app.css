@@ -1247,3 +1247,36 @@ button:focus-visible {
         transform: none;
     }
 }
+
+.home-course-rail {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    padding: 0 0.125rem 0.75rem;
+}
+
+.home-course-rail > * {
+    flex: 0 0 64%;
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.home-course-rail:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+}
+
+@media (min-width: 640px) {
+    .home-course-rail > * {
+        flex-basis: 46%;
+    }
+}
+
+@media (min-width: 1024px) {
+    .home-course-rail > * {
+        flex-basis: calc((100% - 3rem) / 4);
+    }
+}

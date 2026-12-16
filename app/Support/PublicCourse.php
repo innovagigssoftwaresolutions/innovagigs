@@ -15,13 +15,16 @@ class PublicCourse
         $lessons = $course->relationLoaded('modules')
             ? $course->modules->pluck('lessons')->flatten()->filter(fn ($l) => $l->published ?? true)
             : collect();
+        $currency = $course->publicPriceCurrency();
+        $price = $course->priceForCurrency($currency);
 
         return [
             'name' => $course->name,
             'slug' => $course->slug,
             'description' => $course->description,
             'thumbnail' => $course->thumbnail,
-            'price' => $course->price,
+            'price' => $price !== null ? (float) $price : 0,
+            'price_currency' => $currency,
             'version' => $course->version ?? '1.0',
             'level' => $course->meta['level'] ?? null,
             'creator_name' => $course->creator->name ?? 'Instructor',

@@ -53,8 +53,22 @@
                 <div class="ig-stat-ic" aria-hidden="true">💰</div>
                 <div class="min-w-0">
                     {{-- Money keeps full precision — never abbreviated. --}}
-                    <p class="ig-stat-num text-[17px] break-words" title="₦{{ number_format($revenue, 2) }}">₦{{ number_format($revenue, 0) }}</p>
-                    <p class="ig-stat-label">Revenue</p>
+                    <div class="space-y-0.5">
+                        @forelse($settledSalesByEnvironment as $sale)
+                            @php
+                                $currency = $sale['settlement_currency'];
+                                $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' ');
+                                $environment = $sale['gateway_environment'] ? ucfirst($sale['gateway_environment']) : 'Unknown environment';
+                            @endphp
+                            <p class="font-extrabold text-[14px] break-words" title="{{ $environment }} · {{ $currency }} {{ number_format((float) $sale['total'], 2) }}">
+                                {{ $symbol }}{{ number_format((float) $sale['total'], 2) }}
+                                <span class="ig-meta text-[11px] font-semibold">{{ $environment }} · {{ $currency }}</span>
+                            </p>
+                        @empty
+                            <p class="ig-stat-num text-[17px]">—</p>
+                        @endforelse
+                    </div>
+                    <p class="ig-stat-label">Sales after gateway fees</p>
                 </div>
             </div>
             <div class="ig-card ig-stat">
@@ -99,7 +113,7 @@
                                             <p class="font-bold break-words">{{ $p->course->name ?? '—' }}</p>
                                             <p class="ig-meta text-[12px] break-words">{{ $p->user->name ?? '—' }}</p>
                                         </td>
-                                        <td class="px-4 py-2.5 text-right whitespace-nowrap font-bold">₦{{ number_format((float) $p->price_paid, 2) }}</td>
+                                        <td class="px-4 py-2.5 text-right whitespace-nowrap font-bold">{{ $p->paidAmountLabel() }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

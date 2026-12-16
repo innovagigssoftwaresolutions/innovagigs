@@ -33,8 +33,28 @@
         <section aria-label="Course details" class="ig-card p-5 min-w-0">
             <h2 class="ig-h2 text-[16px] mb-3">Details</h2>
             <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3 text-[13.5px]">
-                <div><dt class="ig-meta text-[12px]">Price</dt><dd class="font-bold">₦{{ number_format((float) $course->price, 2) }}</dd></div>
-                <div><dt class="ig-meta text-[12px]">Revenue</dt><dd class="font-bold">₦{{ number_format($revenue, 2) }}</dd></div>
+                <div>
+                    <dt class="ig-meta text-[12px]">Prices</dt>
+                    <dd class="font-bold">
+                        @if($course->price_ngn !== null || $course->creator->isNigerian())
+                            <span class="block">₦{{ number_format((float) ($course->price_ngn ?? $course->price), 2) }}</span>
+                        @endif
+                        @if($course->price_usd !== null)
+                            <span class="block">${{ number_format((float) $course->price_usd, 2) }}</span>
+                        @endif
+                    </dd>
+                </div>
+                <div>
+                    <dt class="ig-meta text-[12px]">Sales after gateway fees</dt>
+                    <dd class="font-bold">
+                        @forelse($settledSalesByCurrency as $currency => $amount)
+                            @php $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' '); @endphp
+                            <span class="block">{{ $symbol }}{{ number_format((float) $amount, 2) }}</span>
+                        @empty
+                            —
+                        @endforelse
+                    </dd>
+                </div>
                 <div><dt class="ig-meta text-[12px]">Version</dt><dd class="font-bold break-words">{{ $course->version ?? '—' }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Created</dt><dd class="font-bold">{{ $course->created_at->format('M d, Y') }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Last updated</dt><dd class="font-bold">{{ $course->updated_at->format('M d, Y') }}</dd></div>

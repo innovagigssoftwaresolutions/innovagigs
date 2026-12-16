@@ -33,9 +33,9 @@
                 <span class="ig-meta font-semibold text-[13.5px]">Course price</span>
                 <span class="text-xl font-extrabold tabular-nums" style="color: var(--ig-ink);">
                     @if ($currency === 'USD')
-                        {{ $course->price_usd !== null ? '$' . number_format((float) $course->price_usd, 2) : 'Price unavailable' }}
+                        {{ $course->priceForCurrency('USD') !== null ? '$' . number_format((float) $course->priceForCurrency('USD'), 2) : 'Price unavailable' }}
                     @else
-                        {{ $course->price_ngn !== null ? '₦' . number_format((float) $course->price_ngn, 2) : (($course->price !== null && (float) $course->price > 0) ? '₦' . number_format((float) $course->price, 2) : 'Free') }}
+                        {{ $course->priceForCurrency('NGN') !== null ? '₦' . number_format((float) $course->priceForCurrency('NGN'), 2) : 'Price unavailable' }}
                     @endif
                 </span>
             </div>
@@ -43,17 +43,19 @@
                 <span class="font-bold text-[14.5px]" style="color: var(--ig-ink);">Total due</span>
                 <span class="text-xl font-extrabold tabular-nums" style="color: var(--ig-ink);">
                     @if ($currency === 'USD')
-                        {{ $course->price_usd !== null ? '$' . number_format((float) $course->price_usd, 2) : 'Price unavailable' }}
+                        {{ $course->priceForCurrency('USD') !== null ? '$' . number_format((float) $course->priceForCurrency('USD'), 2) : 'Price unavailable' }}
                     @else
-                        {{ $course->price_ngn !== null ? '₦' . number_format((float) $course->price_ngn, 2) : (($course->price !== null && (float) $course->price > 0) ? '₦' . number_format((float) $course->price, 2) : 'Free') }}
+                        {{ $course->priceForCurrency('NGN') !== null ? '₦' . number_format((float) $course->priceForCurrency('NGN'), 2) : 'Price unavailable' }}
                     @endif
                 </span>
             </div>
             <div class="mt-4">
                 <label for="currency" class="ig-rail-title">Payment currency</label>
                 <select id="currency" wire:model.live="currency" class="ig-input mt-1.5">
-                    <option value="NGN">NGN — Nigerian Naira</option>
-                    @if ($course->price_usd !== null)
+                    @if ($course->creator->isNigerian() && $course->priceForCurrency('NGN') !== null)
+                        <option value="NGN">NGN — Nigerian Naira</option>
+                    @endif
+                    @if ($course->priceForCurrency('USD') !== null)
                         <option value="USD">USD — US Dollar</option>
                     @endif
                 </select>

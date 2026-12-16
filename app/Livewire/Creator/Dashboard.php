@@ -4,6 +4,7 @@ namespace App\Livewire\Creator;
 
 use App\Models\CourseReviews;
 use App\Models\Enrollment;
+use App\Models\Payment;
 use Livewire\Component;
 
 class Dashboard extends Component
@@ -32,9 +33,14 @@ class Dashboard extends Component
                     'learners' => $courseIds->isNotEmpty()
                         ? Enrollment::whereIn('course_id', $courseIds)->where('active', true)->count()
                         : 0,
-                    'income' => $courseIds->isNotEmpty()
-                        ? (float) Enrollment::whereIn('course_id', $courseIds)->where('active', true)->sum('price_paid')
-                        : 0.0,
+                    'earningsByCurrency' => Payment::query()
+                        ->where('creator_id', $creator->id)
+                        ->where('status', Payment::SUCCESSFUL)
+                        ->whereNotNull('settlement_currency')
+                        ->selectRaw('settlement_currency, SUM(educator_net) AS total')
+                        ->groupBy('settlement_currency')
+                        ->pluck('total', 'settlement_currency')
+                        ->all(),
                     'reviewsCount' => $courseIds->isNotEmpty()
                         ? CourseReviews::whereIn('course_id', $courseIds)->count()
                         : 0,
@@ -63,12 +69,12 @@ class Dashboard extends Component
         $published = $stats['published'];
         $drafts = $stats['drafts'];
         $learners = $stats['learners'];
-        $income = $stats['income'];
+        $earningsByCurrency = $stats['earningsByCurrency'];
         $reviewsCount = $stats['reviewsCount'];
         $averageRating = $stats['averageRating'];
 
         return view('livewire.creator.dashboard', compact(
-            'courses', 'total', 'published', 'drafts', 'learners', 'income',
+            'courses', 'total', 'published', 'drafts', 'learners', 'earningsByCurrency',
             'reviewsCount', 'averageRating', 'recentReviews'
         ))->layout('components.layouts.creator', ['title' => 'Creator Dashboard']);
     }

@@ -54,13 +54,15 @@
             <div class="ig-card ig-stat col-span-2 lg:col-span-1">
                 <div class="ig-stat-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
                 <div class="min-w-0">
-                    @if ($income > 0)
-                        {{-- Money keeps full precision — never abbreviated. --}}
-                        <p class="ig-stat-num text-[17px] break-words" title="₦{{ number_format($income, 2) }}">₦{{ number_format($income, 0) }}</p>
-                        <p class="ig-stat-label">Income</p>
+                    @if (count($earningsByCurrency) > 0)
+                        @foreach($earningsByCurrency as $currency => $amount)
+                            @php $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' '); @endphp
+                            <p class="font-extrabold text-[14px] break-words">{{ $symbol }}{{ number_format((float) $amount, 2) }}</p>
+                        @endforeach
+                        <p class="ig-stat-label">Net earnings</p>
                     @else
                         <p class="ig-stat-num text-[15px]">No earnings yet</p>
-                        <p class="ig-stat-label">Income</p>
+                        <p class="ig-stat-label">Net earnings</p>
                     @endif
                 </div>
             </div>
@@ -144,6 +146,10 @@
                 <a href="{{ route('creator.income') }}" class="ig-card ig-card-hover p-4 block">
                     <p class="font-bold text-[14px]">View Income</p>
                     <p class="ig-meta mt-1 text-[12.5px]">See what your courses earned.</p>
+                </a>
+                <a href="{{ route('creator.purchases') }}" class="ig-card ig-card-hover p-4 block">
+                    <p class="font-bold text-[14px]">View Course Sales</p>
+                    <p class="ig-meta mt-1 text-[12.5px]">See verified purchases and sale breakdowns.</p>
                 </a>
                 <a href="{{ route('creator.guide') }}" class="ig-card ig-card-hover p-4 block">
                     <p class="font-bold text-[14px]">Creator Guide</p>

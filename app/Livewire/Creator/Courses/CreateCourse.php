@@ -21,6 +21,8 @@ class CreateCourse extends Component
     public string $description = '';
     public string $level = 'beginner';
     public string $price = '0';
+    public string $priceNgn = '0';
+    public string $priceUsd = '0';
 
     public function updatedName(): void
     {
@@ -45,17 +47,26 @@ class CreateCourse extends Component
     {
         \Illuminate\Support\Facades\Gate::authorize('create', \App\Models\Course::class);
 
-        $this->validate([
+        $creator = $this->creatorProfile();
+        $rules = [
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:courses,slug',
             'thumbnailUpload' => 'nullable|image|max:5120',
             'shortDescription' => 'nullable|string|max:300',
             'description' => 'nullable|string|max:20000',
             'level' => 'nullable|string|max:50',
-            'price' => 'nullable|numeric|min:0|max:1000000',
-        ]);
+            'priceUsd' => 'nullable|numeric|min:0|max:1000000',
+        ];
+        if ($creator->isNigerian()) {
+            $rules['priceNgn'] = 'nullable|numeric|min:0|max:1000000';
+        }
+        $validated = $this->validate($rules);
 
-        $creator = $this->creatorProfile();
+        $priceNgn = $creator->isNigerian() ? ($validated['priceNgn'] ?? null) : null;
+        $priceUsd = $validated['priceUsd'] ?? null;
+        $legacyPrice = $creator->isNigerian()
+            ? ($priceNgn ?? $priceUsd ?? 0)
+            : ($priceUsd ?? 0);
 
         $thumbnail = null;
         if ($this->thumbnailUpload) {
@@ -72,7 +83,9 @@ class CreateCourse extends Component
             'slug' => Str::slug($this->slug),
             'description' => $fullDescription,
             'thumbnail' => $thumbnail,
-            'price' => (float) ($this->price ?: 0),
+            'price' => (float) $legacyPrice,
+            'price_ngn' => $priceNgn !== null ? (float) $priceNgn : null,
+            'price_usd' => $priceUsd !== null ? (float) $priceUsd : null,
             'published' => false, // drafts only — never auto-publish
             'meta' => array_filter([
                 'level' => $this->level ?: null,
@@ -85,7 +98,9 @@ class CreateCourse extends Component
 
     public function render()
     {
-        return view('livewire.creator.courses.create')
+        return view('livewire.creator.courses.create', [
+            'isNigerian' => $this->creatorProfile()->isNigerian(),
+        ])
             ->layout('components.layouts.creator', ['title' => 'Create Course']);
     }
 }

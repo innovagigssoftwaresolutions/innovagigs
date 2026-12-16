@@ -1,7 +1,15 @@
 <?php
 
-use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\Administrators\Index;
+use App\Livewire\Admin\Users\Show;
+use App\Models\Course;
+use App\Models\CourseReviews;
+use App\Models\Creators;
+use App\Models\EducatorApplication;
+use App\Models\Enrollment;
+use App\Models\Payment;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
 test('guest is sent to branded admin login', function () {
@@ -28,7 +36,7 @@ test('admin can open dashboard and all index pages', function () {
 
 test('educator application pages use the admin workspace', function () {
     $admin = User::factory()->create(['role' => 'admin']);
-    $app = \App\Models\EducatorApplication::create(['name' => 'QA Applicant', 'email' => 'qa-applicant-'.uniqid().'@example.com', 'phone' => '+2348000000000', 'status' => 'pending']);
+    $app = EducatorApplication::create(['name' => 'QA Applicant', 'email' => 'qa-applicant-'.uniqid().'@example.com', 'phone' => '+2348000000000', 'status' => 'pending']);
 
     $this->actingAs($admin)->get('/admin/educator-applications')
         ->assertOk()
@@ -59,7 +67,7 @@ test('admin can suspend and unsuspend a customer', function () {
     $customer = User::factory()->create(['role' => 'user']);
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Users\Show::class, ['user' => $customer->id])
+        ->test(Show::class, ['user' => $customer->id])
         ->set('suspendReason', 'QA check')
         ->call('suspend');
 
@@ -69,7 +77,7 @@ test('admin can suspend and unsuspend a customer', function () {
     $this->actingAs($customer->fresh())->get('/creator')->assertRedirect(route('creator.login'));
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Users\Show::class, ['user' => $customer->id])
+        ->test(Show::class, ['user' => $customer->id])
         ->call('unsuspend');
 
     expect($customer->fresh()->suspended_at)->toBeNull();
@@ -80,7 +88,7 @@ test('primary admin is protected', function () {
     $admin = User::factory()->create(['role' => 'admin']);
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Users\Show::class, ['user' => $primary->id])
+        ->test(Show::class, ['user' => $primary->id])
         ->set('suspendReason', 'x')
         ->call('suspend')
         ->assertHasErrors('suspendReason');
@@ -88,7 +96,7 @@ test('primary admin is protected', function () {
     expect($primary->fresh()->suspended_at)->toBeNull();
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Administrators\Index::class)
+        ->test(Index::class)
         ->call('demote', $primary->id);
 
     expect($primary->fresh()->role)->toBe('admin');
@@ -97,15 +105,15 @@ test('primary admin is protected', function () {
 test('creator suspension can include content, and unsuspend restores only auto-suspended content', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $creatorUser = User::factory()->create(['role' => 'creator']);
-    $creator = \App\Models\Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator', 'email' => $creatorUser->email]);
+    $creator = Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator', 'email' => $creatorUser->email]);
 
-    $courseA = \App\Models\Course::create(['creator_id' => $creator->id, 'name' => 'QA Course A', 'slug' => 'qa-course-a-'.uniqid(), 'published' => true]);
-    $courseB = \App\Models\Course::create(['creator_id' => $creator->id, 'name' => 'QA Course B', 'slug' => 'qa-course-b-'.uniqid(), 'published' => true]);
+    $courseA = Course::create(['creator_id' => $creator->id, 'name' => 'QA Course A', 'slug' => 'qa-course-a-'.uniqid(), 'published' => true]);
+    $courseB = Course::create(['creator_id' => $creator->id, 'name' => 'QA Course B', 'slug' => 'qa-course-b-'.uniqid(), 'published' => true]);
     // Independently suspended content must never be auto-republished.
     $courseB->forceFill(['suspended_at' => now(), 'suspension_reason' => 'Content moderation: copyright'])->save();
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Creators\Show::class, ['creator' => $creator])
+        ->test(App\Livewire\Admin\Creators\Show::class, ['creator' => $creator])
         ->set('suspendReason', 'QA violation')
         ->set('suspendContent', true)
         ->call('suspend');
@@ -116,7 +124,7 @@ test('creator suspension can include content, and unsuspend restores only auto-s
     expect($courseB->fresh()->suspension_reason)->toBe('Content moderation: copyright');
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Creators\Show::class, ['creator' => $creator])
+        ->test(App\Livewire\Admin\Creators\Show::class, ['creator' => $creator])
         ->set('restoreContent', true)
         ->call('unsuspend');
 
@@ -128,11 +136,11 @@ test('creator suspension can include content, and unsuspend restores only auto-s
 test('course suspend and restore round-trip', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $creatorUser = User::factory()->create(['role' => 'creator']);
-    $creator = \App\Models\Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 2', 'email' => $creatorUser->email]);
-    $course = \App\Models\Course::create(['creator_id' => $creator->id, 'name' => 'QA Course C', 'slug' => 'qa-course-c-'.uniqid(), 'published' => true]);
+    $creator = Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 2', 'email' => $creatorUser->email]);
+    $course = Course::create(['creator_id' => $creator->id, 'name' => 'QA Course C', 'slug' => 'qa-course-c-'.uniqid(), 'published' => true]);
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Courses\Show::class, ['course' => $course])
+        ->test(App\Livewire\Admin\Courses\Show::class, ['course' => $course])
         ->set('suspendReason', 'QA moderation')
         ->call('suspend');
 
@@ -140,7 +148,7 @@ test('course suspend and restore round-trip', function () {
     expect($course->fresh()->isVisible())->toBeFalse();
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Courses\Show::class, ['course' => $course])
+        ->test(App\Livewire\Admin\Courses\Show::class, ['course' => $course])
         ->call('restore');
 
     expect($course->fresh()->suspended_at)->toBeNull();
@@ -149,13 +157,13 @@ test('course suspend and restore round-trip', function () {
 test('review hide and unhide round-trip', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $creatorUser = User::factory()->create(['role' => 'creator']);
-    $creator = \App\Models\Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 3', 'email' => $creatorUser->email]);
-    $course = \App\Models\Course::create(['creator_id' => $creator->id, 'name' => 'QA Course D', 'slug' => 'qa-course-d-'.uniqid(), 'published' => true]);
+    $creator = Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 3', 'email' => $creatorUser->email]);
+    $course = Course::create(['creator_id' => $creator->id, 'name' => 'QA Course D', 'slug' => 'qa-course-d-'.uniqid(), 'published' => true]);
     $learner = User::factory()->create(['role' => 'user']);
-    $review = \App\Models\CourseReviews::create(['course_id' => $course->id, 'user_id' => $learner->id, 'rating' => 2, 'review' => 'QA review']);
+    $review = CourseReviews::create(['course_id' => $course->id, 'user_id' => $learner->id, 'rating' => 2, 'review' => 'QA review']);
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Reviews\Index::class)
+        ->test(App\Livewire\Admin\Reviews\Index::class)
         ->call('startHide', $review->id)
         ->set('hideReason', 'QA spam')
         ->call('hide');
@@ -163,7 +171,7 @@ test('review hide and unhide round-trip', function () {
     expect($review->fresh()->hidden_at)->not->toBeNull();
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Reviews\Index::class)
+        ->test(App\Livewire\Admin\Reviews\Index::class)
         ->call('unhide', $review->id);
 
     expect($review->fresh()->hidden_at)->toBeNull();
@@ -172,12 +180,12 @@ test('review hide and unhide round-trip', function () {
 test('purchases page renders enrollments with raw string timestamps', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $creatorUser = User::factory()->create(['role' => 'creator']);
-    $creator = \App\Models\Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 4', 'email' => $creatorUser->email]);
-    $course = \App\Models\Course::create(['creator_id' => $creator->id, 'name' => 'QA Course E', 'slug' => 'qa-course-e-'.uniqid(), 'published' => true]);
+    $creator = Creators::create(['user_id' => $creatorUser->id, 'name' => 'QA Creator 4', 'email' => $creatorUser->email]);
+    $course = Course::create(['creator_id' => $creator->id, 'name' => 'QA Course E', 'slug' => 'qa-course-e-'.uniqid(), 'published' => true]);
     $learner = User::factory()->create(['role' => 'user']);
 
     // Dates stored as raw strings (no Carbon) — previously crashed format() calls.
-    \App\Models\Enrollment::create([
+    Enrollment::create([
         'user_id' => $learner->id,
         'course_id' => $course->id,
         'purchased_at' => '2026-09-01 10:00:00',
@@ -188,4 +196,57 @@ test('purchases page renders enrollments with raw string timestamps', function (
     $this->actingAs($admin)->get('/admin/purchases')->assertOk();
     $this->actingAs($creatorUser)->get('/creator/purchases')->assertOk();
     $this->actingAs($creatorUser)->get('/creator/income')->assertOk();
+});
+
+test('admin sales reporting keeps gateway environments and currencies separate', function () {
+    Cache::forget('admin:dashboard:v2');
+    $admin = User::factory()->create(['role' => 'admin']);
+    $creatorUser = User::factory()->create(['role' => 'creator']);
+    $creator = Creators::create([
+        'user_id' => $creatorUser->id,
+        'name' => 'Finance QA Creator',
+        'email' => $creatorUser->email,
+    ]);
+    $course = Course::create([
+        'creator_id' => $creator->id,
+        'name' => 'Finance QA Course',
+        'slug' => 'finance-qa-course-'.uniqid(),
+        'published' => true,
+    ]);
+    $student = User::factory()->create();
+
+    foreach ([
+        ['sandbox', 'USD', '100.00'],
+        ['live', 'NGN', '5000.00'],
+    ] as [$environment, $currency, $amount]) {
+        Payment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'creator_id' => $creator->id,
+            'internal_reference' => 'CRS-ADMIN-'.strtoupper($environment),
+            'status' => Payment::SUCCESSFUL,
+            'currency' => $currency,
+            'gateway_environment' => $environment,
+            'gross_amount' => $amount,
+            'settlement_amount' => $amount,
+            'settlement_currency' => $currency,
+            'commission_percentage' => '20.0000',
+        ]);
+    }
+
+    $this->actingAs($admin)
+        ->get('/admin')
+        ->assertOk()
+        ->assertSee('Sandbox · USD')
+        ->assertSee('Live · NGN')
+        ->assertSee('$100.00')
+        ->assertSee('₦5,000.00');
+
+    $this->actingAs($admin)
+        ->get('/admin/purchases')
+        ->assertOk()
+        ->assertSee('Sandbox · USD')
+        ->assertSee('Live · NGN')
+        ->assertSee('$100.00')
+        ->assertSee('₦5,000.00');
 });

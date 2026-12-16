@@ -76,3 +76,24 @@ it('publishes the moderated French course and lets a learner choose either indep
         ->set('currency', 'USD')
         ->assertSee('$3.00');
 });
+
+it('allows a non-Nigerian educator to set USD pricing without saving NGN pricing', function () {
+    [, $educator] = seedFrenchSandboxCourseForTest();
+    $creator = Creators::where('user_id', $educator->id)->firstOrFail();
+    $creator->update(['meta' => ['country' => 'US']]);
+
+    Livewire::actingAs($educator)
+        ->test(CreateCourse::class)
+        ->set('name', 'USD Only Sandbox Course')
+        ->set('slug', 'usd-only-sandbox-course')
+        ->set('priceNgn', '5000')
+        ->set('priceUsd', '3')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $course = Course::where('slug', 'usd-only-sandbox-course')->firstOrFail();
+    expect($course->price_ngn)->toBeNull()
+        ->and($course->price_usd)->toBe('3.00')
+        ->and($course->priceForCurrency('NGN'))->toBeNull()
+        ->and($course->priceForCurrency('USD'))->toBe('3.00');
+});

@@ -10,6 +10,8 @@
     $c = $course;
     $done = ($c['status'] ?? '') === 'completed';
     $price = (float) ($c['price'] ?? 0);
+    $currency = strtoupper((string) ($c['price_currency'] ?? 'NGN'));
+    $priceLabel = $currency === 'USD' ? '$' . number_format($price, 2) : '₦' . number_format($price, 0);
 @endphp
 <article class="ig-card ig-card-hover flex min-w-0 flex-col overflow-hidden">
     <div class="relative aspect-[16/9] shrink-0 overflow-hidden">
@@ -26,7 +28,7 @@
         @endif
         @if ($public)
             <span class="ig-chip absolute right-3 top-3" style="background: rgba(6,15,36,.65); color: #fff; border-color: rgba(255,255,255,.25); backdrop-filter: blur(6px);">
-                {{ $price > 0 ? '₦' . number_format($price, 0) : 'Free' }}
+                {{ $price > 0 ? $priceLabel : 'Free' }}
             </span>
         @endif
     </div>

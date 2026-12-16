@@ -81,10 +81,17 @@
                         <option value="all-levels">All levels</option>
                     </select>
                 </div>
+                @if($isNigerian)
                 <div>
-                    <label class="block text-[13px] font-bold mb-1.5">Price (₦, 0 = free)</label>
-                    <input type="number" min="0" step="0.01" wire:model="price" class="w-full rounded-lg border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line);">
-                    @error('price') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+                    <label class="block text-[13px] font-bold mb-1.5">NGN price (0 = free)</label>
+                    <input type="number" min="0" step="0.01" wire:model="priceNgn" class="w-full rounded-lg border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line);">
+                    @error('priceNgn') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+                </div>
+                @endif
+                <div>
+                    <label class="block text-[13px] font-bold mb-1.5">USD price (0 = free)</label>
+                    <input type="number" min="0" step="0.01" wire:model="priceUsd" class="w-full rounded-lg border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line);">
+                    @error('priceUsd') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                 </div>
             </div>
             </div>

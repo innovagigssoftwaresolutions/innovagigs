@@ -38,7 +38,7 @@
         <section aria-label="Learning summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">📚</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($enrollments->total()) }}">{{ formatNumber($enrollments->total()) }}</p><p class="ig-stat-label">Enrollments</p></div></div>
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">✓</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($completedCount) }}">{{ formatNumber($completedCount) }}</p><p class="ig-stat-label">Lessons done</p></div></div>
-            <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">💰</div><div class="min-w-0"><p class="ig-stat-num text-[17px] break-words" title="₦{{ number_format($totalSpent, 2) }}">₦{{ number_format($totalSpent, 0) }}</p><p class="ig-stat-label">Total spent</p></div></div>
+            <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">💰</div><div class="min-w-0"><p class="ig-stat-label">Total spent</p>@forelse($spentByCurrency as $currency => $amount) @php $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' '); @endphp <p class="font-extrabold text-[14px] break-words">{{ $symbol }}{{ number_format((float) $amount, 2) }}</p>@empty<p class="ig-meta text-[13px]">—</p>@endforelse</div></div>
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">⭐</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($reviewsCount) }}">{{ formatNumber($reviewsCount) }}</p><p class="ig-stat-label">Reviews</p></div></div>
         </section>
 
@@ -66,7 +66,7 @@
                                     <td class="px-4 py-3 min-w-0"><p class="font-bold break-words max-w-[280px]">{{ $e->course->name ?? '—' }}</p><p class="ig-meta text-[12px] break-words">by {{ $e->course->creator->name ?? '—' }}</p></td>
                                     <td class="px-4 py-3 whitespace-nowrap" style="color: var(--ig-muted);">{{ $e->purchased_at?->format('M d, Y') ?? $e->created_at->format('M d, Y') }}</td>
                                     <td class="px-4 py-3 whitespace-nowrap">{{ (int) ($e->progress_percent ?? 0) }}%</td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap font-bold">₦{{ number_format((float) $e->price_paid, 2) }}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap font-bold">{{ $e->paidAmountLabel() }}</td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <span class="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold" style="{{ $e->active ? 'background:#dcfce7; color:#15803d;' : 'background:#f1f5f9; color: var(--ig-muted);' }}">{{ $e->active ? 'Active' : 'Inactive' }}</span>
                                     </td>

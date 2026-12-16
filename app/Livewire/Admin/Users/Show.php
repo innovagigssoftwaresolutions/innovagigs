@@ -2,8 +2,11 @@
 
 namespace App\Livewire\Admin\Users;
 
+use App\Models\Enrollment;
 use App\Models\LessonProgress;
 use App\Models\User;
+use App\Services\CresciasNotifier;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -14,6 +17,7 @@ class Show extends Component
     public User $customer;
 
     public ?string $suspendReason = null;
+
     public bool $confirmingSuspension = false;
 
     public function mount(User $user)
@@ -41,7 +45,7 @@ class Show extends Component
         // Centralized primary/self guards (UserPolicy::suspend) with the
         // existing friendly UX: denied attempts become validation errors,
         // never exceptions.
-        if (\Illuminate\Support\Facades\Gate::denies('suspend', $target)) {
+        if (Gate::denies('suspend', $target)) {
             $this->addError(
                 'suspendReason',
                 $target->isPrimaryAdmin()
@@ -69,7 +73,7 @@ class Show extends Component
             'suspension_reason' => $this->suspendReason,
         ])->save();
 
-        \App\Services\CresciasNotifier::accountSuspended($target, 'account', $this->suspendReason);
+        CresciasNotifier::accountSuspended($target, 'account', $this->suspendReason);
 
         $this->customer = $target->fresh();
         $this->confirmingSuspension = false;
@@ -83,7 +87,7 @@ class Show extends Component
         $target = $this->customer->fresh();
 
         // Silent no-op when not permitted (matches previous behavior).
-        if (\Illuminate\Support\Facades\Gate::denies('suspend', $target)) {
+        if (Gate::denies('suspend', $target)) {
             return;
         }
 
@@ -93,7 +97,7 @@ class Show extends Component
 
         $target->forceFill(['suspended_at' => null, 'suspension_reason' => null])->save();
 
-        \App\Services\CresciasNotifier::accountRestored($target, 'account');
+        CresciasNotifier::accountRestored($target, 'account');
 
         $this->customer = $target->fresh();
 
@@ -105,7 +109,7 @@ class Show extends Component
         $customer = $this->customer->fresh();
 
         $enrollments = $customer->enrollments()
-            ->with(['course:id,name,slug,price', 'course.creator:id,name'])
+            ->with(['course:id,name,slug,price,price_ngn,price_usd', 'course.creator:id,name,meta', 'payment:id,currency'])
             ->latest()
             ->paginate(10);
 
@@ -117,11 +121,19 @@ class Show extends Component
             ->get();
 
         $completedCount = LessonProgress::where('user_id', $customer->id)->where('completed', true)->count();
-        $totalSpent = (float) $customer->enrollments()->where('active', true)->sum('price_paid');
+        $spentByCurrency = $customer->enrollments()
+            ->where('active', true)
+            ->with('payment:id,currency')
+            ->get(['id', 'payment_id', 'price_paid'])
+            ->groupBy(fn (Enrollment $enrollment) => $enrollment->payment?->currency ?? 'NGN')
+            ->map(fn ($enrollments) => $enrollments->reduce(
+                fn (string $total, Enrollment $enrollment) => bcadd($total, (string) $enrollment->price_paid, 2),
+                '0.00'
+            ));
         $reviewsCount = $customer->courseReviews()->count();
 
         return view('livewire.admin.users.show', compact(
-            'customer', 'enrollments', 'completedLessons', 'completedCount', 'totalSpent', 'reviewsCount'
+            'customer', 'enrollments', 'completedLessons', 'completedCount', 'spentByCurrency', 'reviewsCount'
         ))->layout('components.layouts.admin', ['title' => 'Customer — '.$customer->name]);
     }
 }

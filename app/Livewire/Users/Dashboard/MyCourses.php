@@ -69,7 +69,7 @@ class MyCourses extends Component
         $this->recommended = \App\Models\Course::visible()
             ->whereNotIn('id', $enrolledCourseIds)
             ->with([
-                'creator:id,name,avatar',
+                'creator:id,name,avatar,meta',
                 'modules:id,course_id,published',
                 'modules.lessons:id,module_id,published',
             ])

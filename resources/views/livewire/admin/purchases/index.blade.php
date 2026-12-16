@@ -6,8 +6,20 @@
                 <p class="ig-meta mt-1 text-[13px]">Real enrollment records — the platform's purchase history.</p>
             </div>
             <div class="ig-card px-4 py-2.5 min-w-0">
-                <p class="ig-meta text-[11.5px]">Total revenue</p>
-                <p class="font-extrabold text-[17px] break-words" style="color: #15803d;">₦{{ number_format($totalRevenue, 2) }}</p>
+                <p class="ig-meta text-[11.5px]">Sales after gateway fees</p>
+                @forelse($settledSales as $sale)
+                    @php
+                        $currency = $sale->settlement_currency;
+                        $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' ');
+                        $environment = $sale->gateway_environment ? ucfirst($sale->gateway_environment) : 'Unknown environment';
+                    @endphp
+                    <p class="font-extrabold text-[15px] break-words" style="color: #15803d;">
+                        {{ $symbol }}{{ number_format((float) $sale->total, 2) }}
+                        <span class="ig-meta text-[11px] font-semibold">{{ $environment }} · {{ $currency }}</span>
+                    </p>
+                @empty
+                    <p class="ig-meta text-[13px]">—</p>
+                @endforelse
             </div>
         </header>
 
@@ -36,9 +48,9 @@
                     <p class="ig-meta text-[12px] ig-break-id">{{ $p->user->email ?? '' }}</p>
                     <div class="flex items-center justify-between mt-2 gap-2">
                         <span class="ig-meta text-[12.5px] shrink-0">{{ $p->purchased_at?->format('M d, Y') ?? $p->created_at->format('M d, Y') }}</span>
-                        <span class="font-extrabold text-[14px] break-words">₦{{ number_format((float) $p->price_paid, 2) }}</span>
+                        <span class="font-extrabold text-[14px] break-words">{{ $p->paidAmountLabel() }}</span>
                     </div>
-                    <p class="ig-meta text-[12px] mt-1 break-words">Creator: {{ $p->course->creator->name ?? '—' }} · Ref #{{ $p->id }} · {{ $p->active ? 'Active' : 'Inactive' }}</p>
+                    <p class="ig-meta text-[12px] mt-1 break-words">Creator: {{ $p->course->creator->name ?? '—' }} · {{ $p->payment?->gateway_environment ? ucfirst($p->payment->gateway_environment) : 'Unknown environment' }} · Ref #{{ $p->id }} · {{ $p->active ? 'Active' : 'Inactive' }}</p>
                 </div>
             @empty
                 <div class="ig-card p-8 text-center"><p class="ig-meta text-[13.5px]">No purchases found.</p></div>
@@ -56,6 +68,7 @@
                             <th class="px-4 py-3 font-bold">Creator</th>
                             <th class="px-4 py-3 font-bold text-right">Amount</th>
                             <th class="px-4 py-3 font-bold">Date</th>
+                            <th class="px-4 py-3 font-bold">Environment</th>
                             <th class="px-4 py-3 font-bold">Ref</th>
                             <th class="px-4 py-3 font-bold text-right">Status</th>
                         </tr>
@@ -66,15 +79,16 @@
                                 <td class="px-4 py-3 min-w-0"><p class="font-bold break-words">{{ $p->user->name ?? '—' }}</p><p class="ig-meta text-[12px] ig-break-id">{{ $p->user->email ?? '' }}</p></td>
                                 <td class="px-4 py-3 break-words min-w-0 max-w-[240px]">{{ $p->course->name ?? '—' }}</td>
                                 <td class="px-4 py-3 break-words min-w-0 max-w-[160px]">{{ $p->course->creator->name ?? '—' }}</td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap font-bold">₦{{ number_format((float) $p->price_paid, 2) }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap font-bold">{{ $p->paidAmountLabel() }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap" style="color: var(--ig-muted);">{{ $p->purchased_at?->format('M d, Y') ?? $p->created_at->format('M d, Y') }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap">{{ $p->payment?->gateway_environment ? ucfirst($p->payment->gateway_environment) : 'Unknown' }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap ig-break-id" style="color: var(--ig-muted);">#{{ $p->id }}</td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                     <span class="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold" style="{{ $p->active ? 'background:#dcfce7; color:#15803d;' : 'background:#f1f5f9; color: var(--ig-muted);' }}">{{ $p->active ? 'Active' : 'Inactive' }}</span>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-4 py-10 text-center" style="color: var(--ig-muted);">No purchases found.</td></tr>
+                            <tr><td colspan="8" class="px-4 py-10 text-center" style="color: var(--ig-muted);">No purchases found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

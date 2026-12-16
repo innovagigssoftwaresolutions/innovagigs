@@ -101,6 +101,8 @@ class Seo
     {
         $description = self::description($course->description, 300, (string) config('crescias.default_description'));
         $creatorName = $course->creator->name ?? 'Crescias Educator';
+        $priceCurrency = $course->publicPriceCurrency();
+        $price = $course->priceForCurrency($priceCurrency);
 
         $data = [
             '@context' => 'https://schema.org',
@@ -121,8 +123,8 @@ class Seo
             ],
             'offers' => [
                 '@type' => 'Offer',
-                'price' => number_format((float) ($course->price ?? 0), 2, '.', ''),
-                'priceCurrency' => 'NGN',
+                'price' => number_format((float) ($price ?? 0), 2, '.', ''),
+                'priceCurrency' => $priceCurrency,
                 'availability' => 'https://schema.org/InStock',
                 'url' => self::courseUrl($course),
             ],

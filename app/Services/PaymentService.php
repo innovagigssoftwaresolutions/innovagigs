@@ -4,12 +4,9 @@ namespace App\Services;
 
 use App\Exceptions\PaymentAttemptInProgressException;
 use App\Models\Course;
-use App\Models\CreatorBachsAccount;
-use App\Models\Creators;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -28,15 +25,22 @@ class PaymentService
     public function createFor(Course $course, int $userId, string $currency): Payment
     {
         $currency = strtoupper($currency);
+        $environment = strtolower((string) config('bachs.env'));
+        if (! in_array($environment, ['sandbox', 'live'], true)) {
+            throw new RuntimeException('Bachs must be configured for sandbox or live payments.');
+        }
+
         if (! in_array($currency, ['NGN', 'USD'], true)) {
             throw new RuntimeException('Unsupported payment currency.');
         }
 
-        $course = $course->fresh(['creator.user']) ?? $course;
+        $course = $course->fresh(['creator']) ?? $course;
 
-        $gross = $currency === 'NGN'
-            ? ($course->price_ngn !== null ? (string) $course->price_ngn : (string) ($course->price ?? '0'))
-            : (string) ($course->price_usd ?? '');
+        if ($currency === 'NGN' && ! $course->creator->isNigerian()) {
+            throw new RuntimeException('NGN checkout is not available for this educator.');
+        }
+
+        $gross = (string) ($course->priceForCurrency($currency) ?? '');
 
         if (! is_numeric($gross) || (float) $gross <= 0) {
             throw new RuntimeException('The course has no valid '.$currency.' price.');
@@ -50,7 +54,7 @@ class PaymentService
             throw new RuntimeException('You already have access to this course.');
         }
 
-        $payment = DB::transaction(function () use ($course, $userId, $currency, $gross) {
+        $payment = DB::transaction(function () use ($course, $userId, $currency, $gross, $environment) {
             User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
 
             if (Enrollment::where('user_id', $userId)->where('course_id', $course->id)->exists()) {
@@ -75,8 +79,6 @@ class PaymentService
 
             $commission = $this->commissionPercentage();
             $grossRounded = bcadd($gross, '0', 2);
-            $commissionAmount = $this->percentageAmount($grossRounded, $commission);
-            $educatorShare = bcsub($grossRounded, $commissionAmount, 2);
 
             return Payment::create([
                 'user_id' => $userId,
@@ -85,31 +87,35 @@ class PaymentService
                 'internal_reference' => 'CRS-'.Str::upper(Str::random(24)),
                 'status' => Payment::INITIATED,
                 'currency' => $currency,
+                'gateway_environment' => $environment,
                 'gross_amount' => $grossRounded,
                 'processing_fee' => '0.00',
                 'commission_percentage' => $commission,
-                'commission_amount' => $commissionAmount,
-                'educator_net' => $educatorShare,
+                'commission_amount' => '0.00',
+                'educator_net' => '0.00',
             ]);
         });
+
+        if ($payment->gateway_environment !== $environment) {
+            throw new PaymentAttemptInProgressException(
+                'This payment attempt belongs to a different or unknown Bachs environment and must be reconciled before retrying.'
+            );
+        }
 
         $storedPayload = is_array($payment->gateway_payload) ? $payment->gateway_payload : [];
         $requestPayload = $storedPayload['checkout_request'] ?? null;
 
+        if (is_array($requestPayload) && array_key_exists('transfer_data', $requestPayload)) {
+            throw new PaymentAttemptInProgressException(
+                'A checkout from the previous connected-account flow must be reconciled before it can be retried.'
+            );
+        }
+
         if (! is_array($requestPayload)) {
-            $account = $this->ensureConnectedAccount($course->creator);
             $requestPayload = [
                 'pricing' => [
                     'currency' => $payment->currency,
                     'amount' => (string) $payment->gross_amount,
-                ],
-                'transfer_data' => [
-                    'destination' => $account->account_id,
-                    'amount' => bcsub(
-                        (string) $payment->gross_amount,
-                        (string) $payment->commission_amount,
-                        2
-                    ),
                 ],
                 'reference' => $payment->internal_reference,
                 'customer' => [
@@ -181,65 +187,5 @@ class PaymentService
     {
         return filter_var($url, FILTER_VALIDATE_URL) !== false
             && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
-    }
-
-    private function percentageAmount(string $amount, string $percentage): string
-    {
-        $value = bcmul($amount, bcdiv($percentage, '100', 8), 8);
-
-        return bcadd($value, '0.005', 2);
-    }
-
-    public function ensureConnectedAccount(Creators $creator)
-    {
-        $existing = $creator->bachsAccount;
-        if ($existing) {
-            if ($existing->environment !== config('bachs.env')) {
-                throw new RuntimeException('The educator has a connected account for a different Bachs environment.');
-            }
-
-            return $existing;
-        }
-
-        $meta = is_array($creator->meta) ? $creator->meta : [];
-        $country = strtoupper((string) ($meta['country'] ?? 'NG'));
-        $country = strlen($country) === 2 ? $country : 'NG';
-        $nameParts = preg_split('/\s+/', trim($creator->name ?: 'Crescias Educator'), 2);
-
-        $result = $this->bachs->createConnectedAccount([
-            'contact_email' => $creator->email ?: $creator->user?->email,
-            'display_name' => $creator->name ?: 'Crescias Educator',
-            'first_name' => $nameParts[0] ?? 'Crescias',
-            'last_name' => $nameParts[1] ?? 'Educator',
-            'country' => $country,
-            'entity_type' => 'individual',
-            'capabilities' => [
-                'payouts' => ['requested' => true],
-            ],
-            'responsibilities' => [
-                'losses' => ['collector' => 'platform'],
-            ],
-            'dashboard' => 'none',
-        ], 'crescias-account-'.$creator->id);
-
-        if (empty($result['id'])) {
-            throw new RuntimeException('Bachs did not return a connected account ID.');
-        }
-
-        try {
-            return CreatorBachsAccount::create([
-                'creator_id' => $creator->id,
-                'account_id' => $result['id'],
-                'environment' => config('bachs.env'),
-                'status' => ! empty($result['is_active']) ? 'active' : 'pending',
-                'capabilities' => $result['capabilities'] ?? null,
-            ]);
-        } catch (QueryException $exception) {
-            $existing = $creator->bachsAccount()->first();
-            if ($existing && $existing->account_id === $result['id']) {
-                return $existing;
-            }
-            throw $exception;
-        }
     }
 }

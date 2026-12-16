@@ -26,6 +26,7 @@
                 <div><dt class="ig-meta text-[12px]">Phone</dt><dd class="font-bold break-words">{{ $creator->phone ?: '—' }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Account status</dt><dd class="font-bold">{{ $user?->suspended_at ? 'Suspended' : 'Active' }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Approval</dt><dd class="font-bold">{{ $user && in_array($user->role, ['creator', 'admin'], true) ? 'Approved educator' : 'Pending / legacy link' }}</dd></div>
+                <div><dt class="ig-meta text-[12px]">Country</dt><dd class="font-bold">{{ $creator->countryCode() }}</dd></div>
                 <div><dt class="ig-meta text-[12px]">Joined</dt><dd class="font-bold">{{ $creator->created_at->format('M d, Y') }}</dd></div>
                 @if ($user?->suspended_at)
                     <div class="min-w-0"><dt class="ig-meta text-[12px]">Suspension reason</dt><dd class="font-bold break-words">{{ $user->suspension_reason ?: '—' }}</dd></div>
@@ -41,7 +42,7 @@
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">📚</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($totalCourses) }}">{{ formatNumber($totalCourses) }}</p><p class="ig-stat-label">Courses</p></div></div>
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">🌐</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($publishedCourses) }}">{{ formatNumber($publishedCourses) }}</p><p class="ig-stat-label">Published</p></div></div>
             <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">🛒</div><div class="min-w-0"><p class="ig-stat-num" title="{{ \App\Support\NumberFormat::full($purchaseCount) }}">{{ formatNumber($purchaseCount) }}</p><p class="ig-stat-label">Purchases</p></div></div>
-            <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">💰</div><div class="min-w-0"><p class="ig-stat-num text-[17px] break-words" title="₦{{ number_format($income, 2) }}">₦{{ number_format($income, 0) }}</p><p class="ig-stat-label">Income</p></div></div>
+            <div class="ig-card ig-stat"><div class="ig-stat-ic" aria-hidden="true">💰</div><div class="min-w-0"><p class="ig-stat-label">Net earnings</p>@forelse($earningsByCurrency as $currency => $amount) @php $symbol = $currency === 'USD' ? '$' : ($currency === 'NGN' ? '₦' : $currency . ' '); @endphp <p class="font-extrabold text-[14px] break-words">{{ $symbol }}{{ number_format((float) $amount, 2) }}</p>@empty<p class="ig-meta text-[13px]">—</p>@endforelse</div></div>
         </section>
 
         {{-- Courses --}}
@@ -66,7 +67,14 @@
                                 <tr class="border-b last:border-0" style="border-color: var(--ig-line);">
                                     <td class="px-4 py-3 font-bold break-words min-w-0 max-w-[280px]">{{ $course->name }}</td>
                                     <td class="px-4 py-3 whitespace-nowrap" style="color: var(--ig-muted);">{{ formatNumber($course->modules_count) }} mod · {{ formatNumber($course->lessons_count) }} les</td>
-                                    <td class="px-4 py-3 whitespace-nowrap">₦{{ number_format((float) $course->price, 2) }}</td>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        @if($course->price_ngn !== null || $creator->isNigerian())
+                                            <span class="block">₦{{ number_format((float) ($course->price_ngn ?? $course->price), 2) }}</span>
+                                        @endif
+                                        @if($course->price_usd !== null)
+                                            <span class="block">${{ number_format((float) $course->price_usd, 2) }}</span>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <span class="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold"
                                             style="@if($course->suspended_at) background:#fee2e2; color:#b91c1c; @elseif($course->published) background:#dcfce7; color:#15803d; @else background:#f1f5f9; color: var(--ig-muted); @endif">
@@ -104,7 +112,7 @@
                         @foreach ($purchases as $p)
                             <li class="flex justify-between gap-2">
                                 <span class="min-w-0"><span class="font-bold break-words">{{ $p->course->name ?? '—' }}</span> <span class="ig-meta break-words">· {{ $p->user->name ?? '—' }}</span></span>
-                                <span class="font-bold shrink-0">₦{{ number_format((float) $p->price_paid, 2) }}</span>
+                                <span class="font-bold shrink-0">{{ $p->paidAmountLabel() }}</span>
                             </li>
                         @endforeach
                     </ul>

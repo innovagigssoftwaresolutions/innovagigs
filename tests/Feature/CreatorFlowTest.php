@@ -1,8 +1,8 @@
 <?php
 
 use App\Livewire\Creator\Auth\CreatorLogin;
-use App\Livewire\Creator\Courses\CreateCourse;
 use App\Livewire\Creator\Courses\CourseBuilder;
+use App\Livewire\Creator\Courses\CreateCourse;
 use App\Livewire\Creator\Profile;
 use App\Livewire\Creator\Security;
 use App\Livewire\Educator\ApplicationForm;
@@ -14,18 +14,18 @@ use App\Mail\EducatorApplicationRejected;
 use App\Models\Course;
 use App\Models\Creators;
 use App\Models\EducatorApplication;
-use App\Models\Answer;
-use App\Models\Question;
+use App\Models\Enrollment;
 use App\Models\Quiz;
 use App\Models\User;
 use App\Services\CourseModeration;
 use App\Support\LessonHtml;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use Livewire\Volt\Volt;
 
 function makeCreator(string $email = 'edu.test@example.com'): User
 {
@@ -140,6 +140,7 @@ test('creator profile page updates creator data without touching auth email', fu
 
     Livewire::actingAs($creator)->test(Profile::class)
         ->set('name', 'Renamed Creator')
+        ->set('country', 'us')
         ->set('phone', '+2348000000009')
         ->set('bio', 'Test bio')
         ->call('save')
@@ -147,7 +148,61 @@ test('creator profile page updates creator data without touching auth email', fu
 
     expect($creator->fresh()->name)->toBe('Renamed Creator');
     expect($creator->fresh()->email)->toBe('profile.edu@example.com');
-    expect(Creators::where('email', 'profile.edu@example.com')->first()->phone)->toBe('+2348000000009');
+    expect(Creators::where('email', 'profile.edu@example.com')->first()->phone)->toBe('+2348000000009')
+        ->and(Creators::where('email', 'profile.edu@example.com')->first()->countryCode())->toBe('US');
+});
+
+test('creator profile ownership uses the linked user before a matching email', function () {
+    $owner = makeCreator('linked.owner@example.com');
+    $educator = User::factory()->create([
+        'email' => 'profile.collision@example.com',
+        'role' => 'creator',
+    ]);
+    $ownedByAnother = Creators::create([
+        'user_id' => $owner->id,
+        'email' => $educator->email,
+        'name' => 'Another Educator',
+        'bio' => 'Must remain unchanged.',
+    ]);
+
+    $this->actingAs($educator)->get(route('creator.profile'))->assertOk();
+
+    Livewire::actingAs($educator)->test(Profile::class)
+        ->set('name', 'My Own Profile')
+        ->set('bio', 'Updated by the educator.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $ownedByAnother->refresh();
+    expect($ownedByAnother->bio)->toBe('Must remain unchanged.');
+    expect(Creators::where('user_id', $educator->id)->value('bio'))
+        ->toBe('Updated by the educator.');
+    expect(fn () => Gate::forUser($educator)->authorize('update', $ownedByAnother))
+        ->toThrow(AuthorizationException::class);
+});
+
+test('a linked profile email cannot grant creator access to a different user', function () {
+    $owner = makeCreator('profile.owner@example.com');
+    $learner = User::factory()->create(['email' => 'profile.learner@example.com']);
+    Creators::create([
+        'user_id' => $owner->id,
+        'email' => $learner->email,
+        'name' => 'Profile Owner',
+    ]);
+
+    expect($learner->fresh()->isCreator())->toBeFalse();
+    $this->actingAs($learner)->get(route('creator.profile'))->assertForbidden();
+});
+
+test('admins can still view and update their own creator profile', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)->get(route('creator.profile'))->assertOk();
+
+    Livewire::actingAs($admin)->test(Profile::class)
+        ->set('name', 'Admin Name')
+        ->call('save')
+        ->assertHasNoErrors();
 });
 
 test('creator workspace has no learner navigation links', function () {
@@ -512,7 +567,7 @@ test('learner can submit a quiz and receives persisted answer feedback', functio
         'type' => 'quiz', 'content' => ['quiz_id' => $quiz->id, 'title' => $quiz->title], 'sort_order' => 1,
     ]);
     $learner = User::factory()->create(['role' => 'user']);
-    \App\Models\Enrollment::create([
+    Enrollment::create([
         'user_id' => $learner->id, 'course_id' => $course->id, 'price_paid' => 0,
         'purchased_at' => now(), 'active' => true,
     ]);
