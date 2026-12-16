@@ -43,6 +43,7 @@
                     <a href="{{ route('courses') }}" class="ig-btn ig-btn-primary">Explore courses <span aria-hidden="true">→</span></a>
                     @guest
                         <a href="{{ route('register') }}" class="ig-btn ig-btn-ghost">Get started free</a>
+                        <a href="{{ route('login') }}" class="ig-btn ig-btn-ghost">Login</a>
                     @endauth
                 </div>
                 @if (($courseCount ?? 0) > 0)

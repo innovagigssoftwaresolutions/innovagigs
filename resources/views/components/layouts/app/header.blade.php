@@ -57,13 +57,26 @@
         </flux:navbar>
 
         <flux:dropdown position="top" align="start">
-            <flux:profile avatar="https://fluxui.dev/img/demo/user.png" />
+            <button
+                type="button"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-white"
+                aria-label="{{ __('Account settings menu') }}"
+                data-test="student-menu-button"
+            >
+                <x-settings-gear-icon />
+            </button>
 
             <flux:menu>
                 <flux:menu.radio.group>
                     <flux:menu.item icon="at-symbol" class="text-inherit">{{ auth()->user()->email }}</flux:menu.item>
                     <flux:menu.item icon="user" class="">{{ auth()->user()->name }}</flux:menu.item>
                 </flux:menu.radio.group>
+
+                <flux:menu.separator />
+
+                <flux:menu.item :href="route('profile.edit')" icon="cog-6-tooth" wire:navigate>
+                    {{ __('Settings') }}
+                </flux:menu.item>
 
                 <flux:menu.separator />
 

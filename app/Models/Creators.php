@@ -34,6 +34,11 @@ class creators extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function bachsAccount()
+    {
+        return $this->hasOne(CreatorBachsAccount::class, 'creator_id');
+    }
+
     /**
      * Display name resolves through the linked user account,
      * falling back to the stored name column for legacy rows.

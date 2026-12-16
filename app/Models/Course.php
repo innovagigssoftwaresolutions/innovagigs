@@ -37,6 +37,8 @@ class Course extends Model
         'description',
         'thumbnail',
         'price',
+        'price_ngn',
+        'price_usd',
         'version',
         'parent_course_id',
         'published',
@@ -56,6 +58,9 @@ class Course extends Model
     protected $casts = [
         'meta' => 'array',
         'published' => 'boolean',
+        'price' => 'decimal:2',
+        'price_ngn' => 'decimal:2',
+        'price_usd' => 'decimal:2',
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
         'reviewed_at' => 'datetime',

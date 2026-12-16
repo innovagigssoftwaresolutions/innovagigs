@@ -13,6 +13,16 @@
 
 use Illuminate\Support\Facades\Route;
 
+Route::post('webhooks/bachs', [\App\Http\Controllers\BachsWebhookController::class, 'handle'])
+    ->name('webhooks.bachs');
+
+Route::middleware('auth')->group(function () {
+    Route::get('payment/success/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'success'])
+        ->name('payment.success');
+    Route::get('payment/cancel/{payment}', [\App\Http\Controllers\PaymentStatusController::class, 'cancel'])
+        ->name('payment.cancel');
+});
+
 require __DIR__.'/home.php';
 require __DIR__.'/user.php';
 require __DIR__.'/creator.php';

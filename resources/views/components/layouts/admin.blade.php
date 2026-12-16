@@ -51,12 +51,18 @@
 
             <!-- Desktop admin menu -->
             <flux:dropdown class="hidden lg:block" position="bottom" align="start">
-                <flux:profile
-                    :name="auth()->user()->name"
-                    :initials="auth()->user()->initials()"
-                    icon:trailing="chevrons-up-down"
+                <button
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    aria-label="{{ __('Account settings menu') }}"
                     data-test="admin-menu-button"
-                />
+                >
+                    <x-settings-gear-icon />
+                    <span class="max-w-[10rem] truncate">{{ auth()->user()->name }}</span>
+                    <svg class="h-4 w-4 text-zinc-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
 
                 <flux:menu class="w-[220px]">
                     <flux:menu.radio.group>
@@ -106,10 +112,14 @@
             <flux:spacer />
 
             <flux:dropdown position="top" align="end">
-                <flux:profile
-                    :initials="auth()->user()->initials()"
-                    icon-trailing="chevron-down"
-                />
+                <button
+                    type="button"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                    aria-label="{{ __('Account settings menu') }}"
+                    data-test="admin-menu-button-mobile"
+                >
+                    <x-settings-gear-icon />
+                </button>
 
                 <flux:menu>
                     <flux:menu.radio.group>
