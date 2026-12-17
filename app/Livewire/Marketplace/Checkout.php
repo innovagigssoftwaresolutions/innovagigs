@@ -31,10 +31,18 @@ class Checkout extends Component
 
         $this->course = $course->load(['creator', 'modules.lessons']);
         $this->totalLessons = $this->course->modules->pluck('lessons')->flatten()->count();
-        $this->currency = $this->course->creator->isNigerian()
-            && $this->course->priceForCurrency('NGN') !== null
-                ? 'NGN'
-                : 'USD';
+        $requestedCurrency = strtoupper(trim((string) request()->query('currency', '')));
+        if (
+            in_array($requestedCurrency, ['NGN', 'USD'], true)
+            && $this->course->priceForCurrency($requestedCurrency) !== null
+        ) {
+            $this->currency = $requestedCurrency;
+        } else {
+            $this->currency = $this->course->creator->isNigerian()
+                && $this->course->priceForCurrency('NGN') !== null
+                    ? 'NGN'
+                    : 'USD';
+        }
 
         // Already own it → skip checkout entirely.
         if (Enrollment::where('user_id', Auth::id())->where('course_id', $course->id)->exists()) {

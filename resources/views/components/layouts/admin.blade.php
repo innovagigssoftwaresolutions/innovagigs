@@ -41,6 +41,10 @@
                     <flux:navlist.item icon="shopping-bag" :href="route('admin.purchases.index')" :current="request()->routeIs('admin.purchases.*')" wire:navigate>{{ __('Purchases') }}</flux:navlist.item>
                 </flux:navlist.group>
 
+                <flux:navlist.group :heading="__('Communication')" class="grid">
+                    <flux:navlist.item icon="envelope" :href="route('admin.campaigns.index')" :current="request()->routeIs('admin.campaigns.*')" wire:navigate>{{ __('Email Campaigns') }}</flux:navlist.item>
+                </flux:navlist.group>
+
                 <flux:navlist.group :heading="__('System')" class="grid">
                     <flux:navlist.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>{{ __('Settings') }}</flux:navlist.item>
                     <flux:navlist.item icon="user" :href="route('admin.profile')" :current="request()->routeIs('admin.profile')" wire:navigate>{{ __('Admin Profile') }}</flux:navlist.item>

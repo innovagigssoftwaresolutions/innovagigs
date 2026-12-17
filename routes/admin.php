@@ -38,6 +38,9 @@ Route::prefix('admin')->name('admin.')->middleware(['admin', 'verified'])->group
     // Reviews moderation
     Route::get('reviews', \App\Livewire\Admin\Reviews\Index::class)->name('reviews.index');
 
+    // Email campaigns
+    Route::get('campaigns', \App\Livewire\Admin\Campaigns\Index::class)->name('campaigns.index');
+
     // Educator applications (existing approval workflow)
     Route::get('educator-applications', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'index'])->name('educator-applications.index');
     Route::get('educator-applications/{application}', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'show'])->name('educator-applications.show');

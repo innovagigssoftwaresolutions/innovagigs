@@ -38,6 +38,12 @@ Route::middleware('guest')->group(function () {
         ->name('auth.google.callback');
 });
 
+Route::get('email/unsubscribe/{user}', function (\Illuminate\Http\Request $request, \App\Models\User $user) {
+    abort_unless($request->hasValidSignature(), 403);
+    $user->forceFill(['marketing_unsubscribed_at' => now()])->save();
+    return response()->view('pages.unsubscribe', ['email' => $user->email], 200);
+})->name('email.unsubscribe');
+
 // Local-only developer tooling (email previews). Never loaded in production.
 if (app()->environment('local')) {
     require __DIR__.'/dev.php';

@@ -10,9 +10,14 @@ class RegisterResponse implements RegisterResponseContract
     {
         // New buyers return to the exact checkout they started (set by the Buy flow).
         $next = $request->session()->pull('checkout_after_auth');
+        $safeNext = is_string($next)
+            && str_starts_with($next, '/checkout/')
+            && parse_url($next, PHP_URL_HOST) === null
+                ? $next
+                : null;
 
-        $response = $next
-            ? redirect()->to($next)
+        $response = $safeNext
+            ? redirect()->to($safeNext)
             : redirect()->intended(config('fortify.home', '/dashboard'));
 
         // The dashboard banner must not claim a verification link was sent

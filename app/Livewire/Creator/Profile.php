@@ -22,6 +22,7 @@ class Profile extends Component
     public function mount(): void
     {
         $user = auth()->user();
+        abort_if(! $user, 403);
         $profile = $this->creatorProfile();
         Gate::authorize('view', $profile);
 

@@ -150,14 +150,21 @@ Route::get('sitemap.xml', function () {
 
 // Buy entry: preserves purchase intent across login/register, then hands to checkout.
 // Suspended courses are never purchasable.
-Route::get('buy/{slug}', function ($slug) {
+Route::get('buy/{slug}', function ($slug, \Illuminate\Http\Request $request) {
     $course = \App\Models\Course::visible()->where('slug', $slug)->firstOrFail();
+    $currency = strtoupper(trim((string) $request->query('currency', '')));
+    $validCurrency = in_array($currency, ['NGN', 'USD'], true)
+        && $course->priceForCurrency($currency) !== null;
+    $checkoutUrl = route('checkout', [
+        'course' => $course->slug,
+        'currency' => $validCurrency ? $currency : null,
+    ], false);
 
     if (auth()->check()) {
-        return redirect()->route('checkout', $course->slug);
+        return redirect()->to($checkoutUrl);
     }
 
-    session(['checkout_after_auth' => route('checkout', $course->slug, false)]);
+    session(['checkout_after_auth' => $checkoutUrl]);
 
     return redirect()->route('login');
 })->name('buy');

@@ -11,8 +11,14 @@ class LoginResponse implements LoginResponseContract
         // Return buyers to the exact checkout they started (set by the Buy flow).
         $next = $request->session()->pull('checkout_after_auth');
 
-        return $next
-            ? redirect()->to($next)
+        $safeNext = is_string($next)
+            && str_starts_with($next, '/checkout/')
+            && parse_url($next, PHP_URL_HOST) === null
+                ? $next
+                : null;
+
+        return $safeNext
+            ? redirect()->to($safeNext)
             : redirect()->intended(config('fortify.home', '/dashboard'));
     }
 }

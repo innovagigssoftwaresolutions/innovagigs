@@ -186,6 +186,50 @@ test('google callback rejects an invalid or missing oauth state', function () {
     $this->assertGuest();
 });
 
+test('google login returns to the intended checkout and preserves currency', function () {
+    $student = User::factory()->withoutTwoFactor()->create([
+        'google_id' => 'google-student-123',
+        'email' => 'google.student@example.com',
+        'role' => 'user',
+    ]);
+
+    $this->withSession([
+        'google_auth_intent' => 'login',
+        'checkout_after_auth' => '/checkout/test-course?currency=USD',
+    ]);
+    $response = fakeGoogleCallback([], 'login');
+
+    $response->assertRedirect('/checkout/test-course?currency=USD');
+    $this->assertAuthenticatedAs($student);
+});
+
+test('google registration returns to the intended checkout', function () {
+    Mail::fake();
+    $this->withSession([
+        'checkout_after_auth' => '/checkout/test-course?currency=NGN',
+    ]);
+    fakeGoogleCallback(
+        ['email' => 'checkout.student@example.com'],
+        'register'
+    )->assertRedirect('/checkout/test-course?currency=NGN');
+});
+
+test('google login rejects manipulated external checkout redirects', function () {
+    $student = User::factory()->withoutTwoFactor()->create([
+        'google_id' => 'google-student-123',
+        'email' => 'google.student@example.com',
+        'role' => 'user',
+    ]);
+
+    $this->withSession([
+        'google_auth_intent' => 'login',
+        'checkout_after_auth' => 'https://example.com/steal',
+    ]);
+    fakeGoogleCallback([], 'login')->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($student);
+});
+
 test('google authentication cannot replace another google link on a student account', function () {
     $student = User::factory()->withoutTwoFactor()->create([
         'google_id' => 'another-google-id',
