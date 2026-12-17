@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Mail\CampaignMail;
+use App\Models\EmailCampaign;
 use App\Models\EmailCampaignRecipient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,13 +29,25 @@ class SendCampaignRecipientJob implements ShouldQueue
 
         $campaign = $this->recipient->campaign;
         $user = $this->recipient->user()->first();
-        if (! $campaign || ! $user || $user->marketing_unsubscribed_at !== null
-            || $user->email_verified_at === null || $user->isSuspended()
+
+        $hasValidEmail = filter_var($this->recipient->email, FILTER_VALIDATE_EMAIL) !== false;
+
+        if (! $campaign
+            || ! $user
+            || ! $hasValidEmail
+            || $user->isAdmin()
+            || $user->marketing_unsubscribed_at !== null
+            || $user->isSuspended()
         ) {
             $this->recipient->forceFill([
                 'status' => 'skipped',
                 'error' => 'Recipient is no longer eligible.',
             ])->save();
+
+            if ($campaign) {
+                $this->syncCampaignCounts($campaign);
+            }
+
             return;
         }
 
@@ -54,13 +67,7 @@ class SendCampaignRecipientJob implements ShouldQueue
             ])->save();
             throw $e;
         } finally {
-            $campaign->sent_count = $campaign->recipients()->where('status', 'sent')->count();
-            $campaign->failed_count = $campaign->recipients()->where('status', 'failed')->count();
-            $campaign->finished_at = $campaign->sent_count + $campaign->failed_count >= $campaign->recipient_count
-                ? now()
-                : null;
-            $campaign->status = $campaign->finished_at ? 'completed' : 'sending';
-            $campaign->save();
+            $this->syncCampaignCounts($campaign);
         }
     }
 
@@ -69,6 +76,26 @@ class SendCampaignRecipientJob implements ShouldQueue
         $this->recipient->forceFill([
             'status' => 'failed',
             'error' => $e::class,
+        ])->save();
+
+        if ($campaign = $this->recipient->campaign()->first()) {
+            $this->syncCampaignCounts($campaign);
+        }
+    }
+
+    private function syncCampaignCounts(EmailCampaign $campaign): void
+    {
+        $sentCount = $campaign->recipients()->where('status', 'sent')->count();
+        $failedCount = $campaign->recipients()->where('status', 'failed')->count();
+        $skippedCount = $campaign->recipients()->where('status', 'skipped')->count();
+
+        $isDone = ($sentCount + $failedCount + $skippedCount) >= $campaign->recipient_count;
+
+        $campaign->forceFill([
+            'sent_count' => $sentCount,
+            'failed_count' => $failedCount,
+            'finished_at' => $isDone ? now() : null,
+            'status' => $isDone ? 'completed' : 'sending',
         ])->save();
     }
 }

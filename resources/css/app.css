@@ -777,6 +777,25 @@ aside details > summary::-webkit-details-marker {
     white-space: nowrap;
 }
 
+.ig-input {
+    display: block;
+    width: 100%;
+    border: 1px solid rgba(26, 36, 51, 0.2);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--ig-ink);
+    padding: 10px 14px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ig-input:focus {
+    outline: none;
+    border-color: var(--ig-success);
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
+}
+
 .ig-editor-tool {
     display: inline-flex;
     min-width: 36px;
@@ -838,6 +857,19 @@ aside details > summary::-webkit-details-marker {
 .ig-rich-editor h3 {
     font-size: 1.1em;
     font-weight: 700;
+}
+
+.ig-rich-editor a {
+    color: var(--ig-success);
+    text-decoration: underline;
+    font-weight: 600;
+}
+
+.ig-rich-editor blockquote {
+    margin: 0 0 .65em;
+    padding: .5em .9em;
+    border-left: 3px solid var(--ig-success);
+    background: #f3faf5;
 }
 
 /* Code cells scroll instead of breaking layout */

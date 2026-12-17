@@ -1,12 +1,13 @@
 @props([
     'preheader' => '',
     'title' => null,
+    'logoUrl' => null,
 ])
 
 @php
     $siteName = config('crescias.site_name', 'Crescias');
     $siteUrl = config('crescias.site_url', 'https://crescias.com');
-    $logoUrl = config('crescias.logo_url', 'https://crescias.com/assets/logos/logo-dark.png');
+    $logoUrl = $logoUrl ?: config('crescias.logo_url', 'https://crescias.com/assets/logos/logo-dark.png');
     $supportUrl = config('crescias.support_url', 'https://crescias.com/contact');
     $companyDescription = config('crescias.company_description');
     $social = config('crescias.social', []);
