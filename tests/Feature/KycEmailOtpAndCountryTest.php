@@ -159,13 +159,13 @@ it('allows progression to Bachs onboarding after email verification without appr
 
     Livewire::actingAs($user)
         ->test(CreatorKyc::class)
-        ->assertSee('Confirm your email in Step 2 to unlock your Bachs bank setup.')
+        ->assertSee('Confirm your email in Step 2 to unlock your payout bank setup.')
         ->set('emailOtpCode', $otp)
         ->call('verifyEmailOtp')
         ->assertHasNoErrors()
         ->assertSee('EMAIL CONFIRMED')
-        ->assertSee('Continue to Bachs')
-        ->assertDontSee('Confirm your email in Step 2 to unlock your Bachs bank setup.')
+        ->assertSee('Set up payout account')
+        ->assertDontSee('Confirm your email in Step 2 to unlock your payout bank setup.')
         ->call('startVerification')
         ->assertHasNoErrors()
         ->assertRedirect('https://connect.bachs.io/onboarding/us_otp_01');

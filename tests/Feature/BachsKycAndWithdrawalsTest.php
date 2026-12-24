@@ -97,7 +97,7 @@ it('supports Nigerian, US, and UK educators while blocking unsupported countries
     ['user' => $inUser] = makeEducator('IN');
     Livewire::actingAs($inUser)
         ->test(CreatorKyc::class)
-        ->assertSee('Country not currently supported for Bachs payouts')
+        ->assertSee('Payouts are not yet available in this country.')
         ->call('startVerification')
         ->assertHasErrors(['bachs']);
 });

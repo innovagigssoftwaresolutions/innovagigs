@@ -56,9 +56,9 @@ class Kyc extends Component
                 $kycService->syncAccountStatus($creator, null, auth()->id());
                 $kycService->syncPayoutDestinations($creator);
                 $this->forgetResolvedCreator();
-                session()->flash('kyc_status', 'Status updated from Bachs.');
+                session()->flash('kyc_status', 'Your payout setup status has been refreshed.');
             } catch (RuntimeException $e) {
-                $this->addError('bachs', 'Could not refresh status from Bachs right now: '.$e->getMessage());
+                $this->addError('bachs', 'Could not check your payout status right now. Please try again in a moment.');
             }
         }
     }
@@ -119,7 +119,7 @@ class Kyc extends Component
             $this->forgetResolvedCreator();
             $this->emailOtpCode = '';
             $this->emailOtpSent = false;
-            session()->flash('email_otp_status', 'Your personal email address has been confirmed. You can now continue to Bachs identity verification.');
+            session()->flash('email_otp_status', 'Your email is confirmed. You can now set up your payout bank account below.');
         } catch (RuntimeException $e) {
             $this->addError('emailOtpCode', $e->getMessage());
         }

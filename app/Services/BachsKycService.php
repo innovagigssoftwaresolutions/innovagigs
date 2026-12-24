@@ -142,11 +142,11 @@ class BachsKycService
 
         if (! Countries::isBachsSupported($country)) {
             $name = Countries::name($country);
-            throw new RuntimeException("Bachs identity verification and payouts are not currently available for {$name}.");
+            throw new RuntimeException("Our payment partner does not currently support payouts for {$name}.");
         }
 
         if (! $creator->isKycApproved() && ! $creator->hasConfirmedKycEmail()) {
-            throw new RuntimeException('Please confirm your personal email address with the verification code before continuing to Bachs identity verification.');
+            throw new RuntimeException('Please confirm your personal email address with the verification code before setting up your payout account.');
         }
 
         $existing = CreatorBachsAccount::where('creator_id', $creator->id)->first();
@@ -677,7 +677,7 @@ class BachsKycService
             $nameMatched = FinancialSettings::bankHolderNameMatches($creator->name, $resolvedHolderName);
             if (! $nameMatched) {
                 $status = 'name_mismatch_review';
-                $statusReason = 'The bank account holder name returned by Bachs does not match your registered educator name. Primary admin review is required before withdrawals can use this destination.';
+                $statusReason = 'The name on this bank account does not match the name on your Crescias profile. Please add a bank account in your own name or contact support for help.';
             }
         }
 

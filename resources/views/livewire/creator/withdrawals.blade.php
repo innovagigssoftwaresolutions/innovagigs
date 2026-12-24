@@ -35,24 +35,24 @@
 
     @if ($hasCountryMismatch)
         <div class="rounded-xl border p-5 text-[13.5px]" role="alert" style="border-color: #fecaca; background: #fef2f2; color: #991b1b;">
-            <p class="font-bold">Withdrawals paused for country reconciliation</p>
-            <p class="mt-1">Your Crescias country does not match your verified Bachs account country or has a pending country-change request. Visit <a href="{{ route('creator.kyc') }}" class="underline font-semibold">Identity Verification &amp; Payouts</a> for details.</p>
+            <p class="font-bold">Withdrawals paused for country review</p>
+            <p class="mt-1">Your selected country needs to be reviewed by our team before you can withdraw. Visit <a href="{{ route('creator.kyc') }}" class="underline font-semibold">Payout Setup &amp; Verification</a> for details.</p>
         </div>
     @elseif (! $kycApproved)
         <div class="ig-card p-5 text-[13.5px] space-y-3">
             <p class="font-bold text-[15px]" style="color: var(--ig-ink);">Complete identity verification before requesting a withdrawal.</p>
             <p class="ig-meta">
-                You can keep creating, editing, and publishing courses without KYC. Once Bachs approves your identity verification, you will be able to add a payout destination and withdraw earnings.
+                You can keep creating, editing, and publishing courses anytime. Once your payout setup is approved, you can add your bank account and withdraw earnings.
             </p>
-            <a href="{{ route('creator.kyc') }}" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Start Identity Verification →</a>
+            <a href="{{ route('creator.kyc') }}" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Start Payout Setup →</a>
         </div>
     @elseif (! $hasAnyUsableDestination)
         <div class="ig-card p-5 text-[13.5px] space-y-3">
             <p class="font-bold text-[15px]" style="color: var(--ig-ink);">Add a payout destination to withdraw</p>
             <p class="ig-meta">
-                Your identity verification is approved, but you do not have an approved payout destination yet. Add a bank account on your Bachs connected account or wait for your pending destination to be approved.
+                Your account is ready, but you do not have an approved bank account yet. Add your bank account through our payment partner's secure page to start withdrawing.
             </p>
-            <a href="{{ route('creator.kyc') }}" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Set up Payout Destination →</a>
+            <a href="{{ route('creator.kyc') }}" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Add Bank Account →</a>
         </div>
     @else
         {{-- Request Form --}}

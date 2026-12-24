@@ -4,7 +4,7 @@
             <div>
                 <h1 class="ig-display text-[22px] sm:text-[26px]">Payout Setup &amp; Verification</h1>
                 <p class="ig-meta mt-1 text-[13px]">
-                    Complete these 3 quick steps to receive withdrawals. You can create and publish courses anytime without finishing this first.
+                    Complete these 3 quick steps to withdraw your earnings. You can create and publish courses anytime without finishing this first.
                 </p>
             </div>
             <a href="{{ route('creator.withdrawals') }}" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px;">Withdrawals →</a>
@@ -20,7 +20,7 @@
             @foreach ([
                 [1, 'Country', $step1Done],
                 [2, 'Email', $step2Done],
-                [3, 'Bank on Bachs', $step3Done],
+                [3, 'Bank account', $step3Done],
             ] as [$num, $label, $done])
                 <div class="ig-card px-3.5 py-3 flex items-center gap-2.5" style="{{ $done ? 'border-color: #86efac; background: #f0fdf4;' : '' }}">
                     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11.5px] font-extrabold shrink-0"
@@ -32,15 +32,15 @@
             @endforeach
         </nav>
 
-        {{-- Country mismatch / reconciliation warning --}}
+        {{-- Country mismatch / review warning --}}
         @if ($hasCountryMismatch)
             <div class="rounded-xl border px-5 py-4 text-[13px]" role="alert" style="border-color: #fecaca; background: #fef2f2; color: #991b1b;">
-                <p class="font-bold">Account reconciliation required</p>
+                <p class="font-bold">Country review in progress</p>
                 <p class="mt-1">
                     @if ($creator->country_change_requested_to)
-                        Your country-change request to <strong>{{ \App\Support\Countries::name($creator->country_change_requested_to) }}</strong> is awaiting admin review. Withdrawals are paused until resolved.
+                        Your request to change your country to <strong>{{ \App\Support\Countries::name($creator->country_change_requested_to) }}</strong> is being reviewed by our team. Withdrawals are paused until this is completed.
                     @else
-                        Your Crescias country ({{ $selectedCode ?? 'Unset' }}) does not match your Bachs account country ({{ $bachsAccount?->country ?? 'Unknown' }}). Withdrawals are paused until reconciled.
+                        Your selected country ({{ $selectedCode ?? 'Unset' }}) does not match the country registered with our payment partner ({{ $bachsAccount?->country ?? 'Unknown' }}). Withdrawals are paused until our team resolves this.
                     @endif
                 </p>
             </div>
@@ -113,7 +113,7 @@
             @else
                 <div class="rounded-xl border px-5 py-4 text-[13px] flex flex-wrap items-center justify-between gap-3" style="border-color: #bbf7d0; background: #f0fdf4;">
                     <p style="color: #166534;">
-                        <strong>{{ \App\Support\Countries::name($selectedCode) }} ({{ $selectedCode }})</strong> · Locked after verification
+                        <strong>{{ \App\Support\Countries::name($selectedCode) }} ({{ $selectedCode }})</strong> · Confirmed
                     </p>
                     <button type="button" wire:click="$toggle('showCountryChangeForm')" class="ig-btn ig-btn-ghost" style="min-height: 34px; font-size: 12px; background: #fff;">
                         {{ $showCountryChangeForm ? 'Cancel' : 'Request change' }}
@@ -196,10 +196,10 @@
             @endif
         </section>
 
-        {{-- STEP 3: CONNECT & ADD BANK ACCOUNT ON BACHS (ONE-CLICK, COMBINED STATUS + PAYOUTS) --}}
+        {{-- STEP 3: ADD YOUR PAYOUT BANK ACCOUNT (ONE-CLICK VIA OUR PAYMENT PARTNER) --}}
         @php
             $statusLabel = match ($verificationStatus) {
-                \App\Models\CreatorBachsAccount::STATUS_ACTION_REQUIRED => 'Action required',
+                \App\Models\CreatorBachsAccount::STATUS_ACTION_REQUIRED => 'Action needed',
                 \App\Models\CreatorBachsAccount::STATUS_WAITING_FOR_YOU => 'Waiting for you',
                 \App\Models\CreatorBachsAccount::STATUS_IN_REVIEW => 'In review',
                 \App\Models\CreatorBachsAccount::STATUS_APPROVED => 'Approved',
@@ -219,14 +219,14 @@
             };
         @endphp
 
-        <section class="ig-card p-5 sm:p-6 space-y-4" aria-label="Step 3: Bank account on Bachs"
+        <section class="ig-card p-5 sm:p-6 space-y-4" aria-label="Step 3: Payout bank account"
             style="{{ $step3Done ? 'border-color: #86efac;' : '' }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="ig-h2 text-[17px]">3. Add your bank account on Bachs</h2>
+                <h2 class="ig-h2 text-[17px]">3. Add your payout bank account</h2>
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($step3Done)
                         <span class="ig-chip is-green">✓ PASSED</span>
-                        <span class="ig-chip is-blue">Editable on Bachs</span>
+                        <span class="ig-chip is-blue">Editable</span>
                     @elseif ($bachsAccount)
                         <span class="ig-chip {{ $chipClass }}" style="{{ $chipStyle }}" data-testid="kyc-status-badge">{{ strtoupper($statusLabel) }}</span>
                     @else
@@ -251,17 +251,17 @@
                 <p class="ig-meta text-[13px]">Complete Step 1 first.</p>
             @elseif (! $isSupported)
                 <div class="rounded-xl border px-5 py-4 text-[13px]" style="border-color: #fde68a; background: #fffbeb; color: #92400e;">
-                    <strong>Country not currently supported for Bachs payouts.</strong>
-                    <p class="mt-1">Payouts are not yet available in {{ \App\Support\Countries::name($selectedCode) }}. You can still create and sell courses, or contact support.</p>
+                    <strong>Payouts are not yet available in this country.</strong>
+                    <p class="mt-1">Our payment partner does not currently support payouts in {{ \App\Support\Countries::name($selectedCode) }}. You can still create and sell courses, or contact support.</p>
                 </div>
             @elseif (! $emailConfirmed)
                 <div class="rounded-xl border px-5 py-4 text-[13px] ig-meta" style="border-color: var(--ig-line); background: #f8fafc;">
-                    🔒 Confirm your email in Step 2 to unlock your Bachs bank setup.
+                    🔒 Confirm your email in Step 2 to unlock your payout bank setup.
                 </div>
             @else
                 <p class="ig-meta text-[13px]">
-                    Click below to go straight to Bachs and add your bank account (in the name of <strong>{{ $creator->name }}</strong>). You will return here automatically when done.
-                    @if ($coolingHours > 0) New bank accounts unlock for withdrawals after a {{ $coolingHours }}-hour security hold. @endif
+                    Click below to open our payment partner's secure page and add a bank account in your name (<strong>{{ $creator->name }}</strong>). You will be brought back here once you finish.
+                    @if ($coolingHours > 0) For your security, newly added bank accounts become active for withdrawals after {{ $coolingHours }} hours. @endif
                 </p>
 
                 {{-- Synced Bank Accounts --}}
@@ -270,6 +270,14 @@
                         @foreach ($payoutProfiles as $pp)
                             @php
                                 $inCooling = $pp->is_usable && $pp->available_for_withdrawal_at && $pp->available_for_withdrawal_at->isFuture();
+                                $destBadge = match (true) {
+                                    $inCooling => 'SECURITY HOLD',
+                                    $pp->is_usable => '✓ READY',
+                                    $pp->status === 'name_mismatch_review' => 'NAME CHECK NEEDED',
+                                    $pp->status === 'pending' => 'PENDING APPROVAL',
+                                    $pp->status === 'rejected' => 'NOT APPROVED',
+                                    default => strtoupper(str_replace('_', ' ', $pp->status)),
+                                };
                             @endphp
                             <li class="rounded-xl border px-4 py-3.5 flex flex-wrap items-center justify-between gap-2" style="border-color: var(--ig-line);">
                                 <div>
@@ -278,7 +286,7 @@
                                         @if (! empty($pp->destination_metadata['last4'])) ·•••{{ $pp->destination_metadata['last4'] }} @endif
                                     </p>
                                     @if ($pp->account_holder_name)
-                                        <p class="ig-meta text-[12px]">Account holder: {{ $pp->account_holder_name }}</p>
+                                        <p class="ig-meta text-[12px]">Name on bank account: {{ $pp->account_holder_name }}</p>
                                     @endif
                                     @if ($inCooling)
                                         <p class="text-[12px] font-semibold mt-1" style="color: #b45309;">
@@ -291,13 +299,7 @@
                                 </div>
                                 <span class="ig-chip {{ $pp->is_usable && ! $inCooling ? 'is-green' : ($inCooling ? 'is-blue' : '') }}"
                                     style="{{ in_array($pp->status, ['rejected', 'name_mismatch_review'], true) ? 'background:#fef2f2;color:#b91c1c;' : '' }}">
-                                    @if ($inCooling)
-                                        COOLING HOLD
-                                    @elseif ($pp->is_usable)
-                                        ✓ READY
-                                    @else
-                                        {{ strtoupper(str_replace('_', ' ', $pp->status)) }}
-                                    @endif
+                                    {{ $destBadge }}
                                 </span>
                             </li>
                         @endforeach
@@ -309,14 +311,14 @@
                     @if ($kycApproved)
                         <button type="button" wire:click="openHostedPayoutSetup" wire:loading.attr="disabled" class="ig-btn ig-btn-primary" style="min-height: 44px; font-size: 13.5px;">
                             <span wire:loading.remove wire:target="openHostedPayoutSetup">
-                                {{ $payoutProfiles->isNotEmpty() ? 'Manage / Add Bank Account on Bachs →' : 'Add Bank Account on Bachs →' }}
+                                {{ $payoutProfiles->isNotEmpty() ? 'Manage or add bank account →' : 'Add bank account →' }}
                             </span>
-                            <span wire:loading wire:target="openHostedPayoutSetup">Opening Bachs…</span>
+                            <span wire:loading wire:target="openHostedPayoutSetup">Opening secure payment page…</span>
                         </button>
                     @else
                         <button type="button" wire:click="startVerification" wire:loading.attr="disabled" class="ig-btn ig-btn-primary" style="min-height: 44px; font-size: 13.5px;">
-                            <span wire:loading.remove wire:target="startVerification">Continue to Bachs →</span>
-                            <span wire:loading wire:target="startVerification">Opening Bachs…</span>
+                            <span wire:loading.remove wire:target="startVerification">Set up payout account →</span>
+                            <span wire:loading wire:target="startVerification">Opening secure payment page…</span>
                         </button>
                     @endif
 

@@ -351,11 +351,13 @@ it('verifies account_name from Bachs webhooks and starts the 48-hour cooling hol
         ->and($matched->available_for_withdrawal_at)->not->toBeNull()
         ->and($matched->available_for_withdrawal_at->greaterThan(now()->addHours(47)))->toBeTrue();
 
-    // 3. KYC page shows passed/editable badges and delegates bank entry to Bachs (no duplicate bank form)
+    // 3. KYC page shows passed/editable badges and plain-language labels (no Bachs brand or duplicate form)
     Livewire::actingAs($user)
         ->test(\App\Livewire\Creator\Kyc::class)
         ->assertSee('PASSED')
-        ->assertSee('COOLING HOLD')
-        ->assertSee('Manage / Add Bank Account on Bachs')
+        ->assertSee('SECURITY HOLD')
+        ->assertSee('NAME CHECK NEEDED')
+        ->assertSee('Manage or add bank account')
+        ->assertDontSee('Bachs')
         ->assertDontSee('Register payout destination with Bachs');
 });
