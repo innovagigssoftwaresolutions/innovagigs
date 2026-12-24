@@ -16,4 +16,12 @@ return [
     'connect_enabled' => (bool) env('BACHS_CONNECT_ENABLED', false),
     'enabled' => (bool) env('BACHS_CONNECT_ENABLED', false),
     'supported_currencies' => ['NGN', 'USD'],
+    'connect' => [
+        // Default responsibility settings for newly created connected accounts.
+        // Existing accounts keep whatever responsibilities Bachs returns (immutable).
+        'losses_collector' => env('BACHS_LOSSES_COLLECTOR', 'bachs'),
+        'fees_collector' => env('BACHS_FEES_COLLECTOR', 'platform'),
+        'default_capabilities' => ['payouts'],
+        'supported_countries' => ['NG', 'US', 'GB', 'CA', 'GH', 'KE', 'ZA', 'DE', 'FR', 'IE', 'NL', 'AU', 'AE', 'SG'],
+    ],
 ];

@@ -23,6 +23,7 @@ class CreateCourse extends Component
     public string $price = '0';
     public string $priceNgn = '0';
     public string $priceUsd = '0';
+    public int|string $freePreviewLessons = 3;
 
     public function updatedName(): void
     {
@@ -56,6 +57,7 @@ class CreateCourse extends Component
             'description' => 'nullable|string|max:20000',
             'level' => 'nullable|string|max:50',
             'priceUsd' => 'nullable|numeric|min:0|max:1000000',
+            'freePreviewLessons' => ['required', 'integer', 'in:0,1,2,3'],
         ];
         if ($creator->isNigerian()) {
             $rules['priceNgn'] = 'nullable|numeric|min:0|max:1000000';
@@ -86,6 +88,7 @@ class CreateCourse extends Component
             'price' => (float) $legacyPrice,
             'price_ngn' => $priceNgn !== null ? (float) $priceNgn : null,
             'price_usd' => $priceUsd !== null ? (float) $priceUsd : null,
+            'free_preview_lessons' => (int) $validated['freePreviewLessons'],
             'published' => false, // drafts only — never auto-publish
             'meta' => array_filter([
                 'level' => $this->level ?: null,

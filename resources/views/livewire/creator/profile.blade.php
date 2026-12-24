@@ -42,11 +42,21 @@
                 </div>
 
                 <div>
-                    <label for="cp-country" class="block text-[13px] font-bold mb-1.5" style="color: var(--ig-ink);">Country code</label>
-                    <input id="cp-country" type="text" wire:model="country" maxlength="2" autocomplete="country"
-                        placeholder="NG" class="w-full rounded-xl border px-3.5 py-2.5 text-[14px] uppercase"
-                        style="border-color: var(--ig-line); background: #fff;">
-                    <p class="ig-meta text-[12px] mt-1">Use your two-letter country code (for example, NG or US). Non-Nigerian educators can set USD course prices only. This profile value does not replace payout identity checks.</p>
+                    <label for="cp-country" class="block text-[13px] font-bold mb-1.5" style="color: var(--ig-ink);">Country</label>
+                    <select id="cp-country" wire:model="country" @disabled($countryLocked)
+                        class="w-full rounded-xl border px-3.5 py-2.5 text-[14px]"
+                        style="border-color: var(--ig-line); background: {{ $countryLocked ? '#f8fafc' : '#fff' }}; color: {{ $countryLocked ? 'var(--ig-muted)' : 'inherit' }};">
+                        @foreach ($countries as $code => $info)
+                            <option value="{{ $code }}">{{ $info['name'] }} ({{ $code }})</option>
+                        @endforeach
+                    </select>
+                    <p class="ig-meta text-[12px] mt-1">
+                        @if ($countryLocked)
+                            Verified and locked via Bachs KYC. <a href="{{ route('creator.kyc') }}" class="underline font-semibold" style="color: var(--ig-learn);">Request a country change</a> if you relocated.
+                        @else
+                            Your country is synchronized with <a href="{{ route('creator.kyc') }}" class="underline font-semibold" style="color: var(--ig-learn);">Identity Verification (KYC)</a> and determines your available wallets, pricing currencies, and payout routes.
+                        @endif
+                    </p>
                     @error('country') <p class="text-[12.5px] mt-1" style="color: #dc2626;">{{ $message }}</p> @enderror
                 </div>
 

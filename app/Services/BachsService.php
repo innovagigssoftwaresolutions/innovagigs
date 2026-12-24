@@ -132,7 +132,7 @@ class BachsService
         return $validV2 || $validLegacy;
     }
 
-    public function createConnectedAccount(array $payload, string $idempotencyKey)
+    public function createConnectedAccount(array $payload, string $idempotencyKey): array
     {
         $response = $this->client([
             'Content-Type' => 'application/json',
@@ -150,6 +150,220 @@ class BachsService
         }
 
         return $result;
+    }
+
+    public function retrieveConnectedAccount(string $accountId): array
+    {
+        $response = $this->client()->get(
+            rtrim(config('bachs.base_url'), '/').'/v1/accounts/'.rawurlencode($accountId)
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('connected_accounts.retrieve', $response);
+            throw new RuntimeException('Bachs could not retrieve the connected account.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid connected-account response.');
+        }
+
+        return $result;
+    }
+
+    public function updateConnectedAccount(string $accountId, array $payload, string $idempotencyKey): array
+    {
+        $response = $this->client([
+            'Content-Type' => 'application/json',
+            'Idempotency-Key' => $idempotencyKey,
+        ])->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/accounts/'.rawurlencode($accountId),
+            $payload
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('connected_accounts.update', $response);
+            throw new RuntimeException('Bachs could not update the connected account.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid connected-account response.');
+        }
+
+        return $result;
+    }
+
+    public function createAccountLink(string $accountId, array $payload, string $idempotencyKey): array
+    {
+        $response = $this->client([
+            'Content-Type' => 'application/json',
+            'Idempotency-Key' => $idempotencyKey,
+        ])->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/accounts/'.rawurlencode($accountId).'/account-links',
+            $payload
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('account_links.create', $response);
+            throw new RuntimeException('Bachs could not create a verification link.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid account link response.');
+        }
+
+        return $result;
+    }
+
+    public function listAccountPersons(string $accountId): array
+    {
+        $response = $this->client()->get(
+            rtrim(config('bachs.base_url'), '/').'/v1/accounts/'.rawurlencode($accountId).'/persons'
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('account_persons.list', $response);
+            throw new RuntimeException('Bachs could not retrieve account persons.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid persons response.');
+        }
+
+        return $result;
+    }
+
+    public function createPersonIdentityLink(string $accountId, string $personId, array $payload, string $idempotencyKey): array
+    {
+        $response = $this->client([
+            'Content-Type' => 'application/json',
+            'Idempotency-Key' => $idempotencyKey,
+        ])->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/accounts/'.rawurlencode($accountId).'/persons/'.rawurlencode($personId).'/identity_link',
+            $payload
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('identity_links.create', $response);
+            throw new RuntimeException('Bachs could not create an identity verification link.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid identity link response.');
+        }
+
+        return $result;
+    }
+
+    public function createPayoutDestination(array $payload, string $idempotencyKey, ?string $connectedAccountId = null): array
+    {
+        $headers = [
+            'Content-Type' => 'application/json',
+            'Idempotency-Key' => $idempotencyKey,
+        ];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/payouts/destinations',
+            $payload
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('payout_destinations.create', $response);
+            throw new RuntimeException('Bachs could not create the payout destination.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid payout destination response.');
+        }
+
+        return $result;
+    }
+
+    public function retrievePayoutDestination(string $destinationId, ?string $connectedAccountId = null): array
+    {
+        $headers = [];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->get(
+            rtrim(config('bachs.base_url'), '/').'/v1/payouts/destinations/'.rawurlencode($destinationId)
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('payout_destinations.retrieve', $response);
+            throw new RuntimeException('Bachs could not retrieve the payout destination.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid payout destination response.');
+        }
+
+        return $result;
+    }
+
+    public function listPayoutDestinations(?string $connectedAccountId = null): array
+    {
+        $headers = [];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->get(
+            rtrim(config('bachs.base_url'), '/').'/v1/payouts/destinations'
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('payout_destinations.list', $response);
+            throw new RuntimeException('Bachs could not list payout destinations.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid payout destinations response.');
+        }
+
+        return $result;
+    }
+
+    public function findPayoutByReference(string $reference): ?array
+    {
+        $response = $this->client()->get(
+            rtrim(config('bachs.base_url'), '/').'/v1/payouts',
+            ['reference' => $reference]
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('payouts.find_by_reference', $response);
+            throw new RuntimeException('Bachs could not look up the payout by reference.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            return null;
+        }
+
+        $items = $result['data'] ?? $result['payouts'] ?? (isset($result['id']) || isset($result['payout_id']) ? [$result] : []);
+        if (! is_array($items)) {
+            return null;
+        }
+
+        foreach ($items as $item) {
+            if (is_array($item) && (string) ($item['reference'] ?? '') === $reference) {
+                return $item;
+            }
+        }
+
+        return null;
     }
 
     public function createPayout(array $payload, string $idempotencyKey)

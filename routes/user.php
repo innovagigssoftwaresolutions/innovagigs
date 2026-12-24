@@ -35,6 +35,10 @@ Route::middleware(['auth', 'not.suspended'])->group(function () {
         ->middleware('can:learn-course,course')
         ->name('learn.lesson');
 
+    Route::get('learn/{course:slug}/{lesson:slug}/cells/{cell}/download', [\App\Http\Controllers\LessonCellDownloadController::class, 'show'])
+        ->middleware('can:learn-course,course')
+        ->name('learn.cell.download');
+
     // Teacher lesson builder (creators only, enforced in the component).
     // Verification is required because this is a publishing surface.
     Route::get('teach/{courseSlug}/{lessonSlug}', LessonBuilder::class)

@@ -22,6 +22,12 @@ class GoogleAuthController
     public function redirect(Request $request): RedirectResponse
     {
         $intent = $request->query('intent') === 'register' ? 'register' : 'login';
+        $checkoutIntent = $request->session()->get('checkout_after_auth');
+        if (is_string($checkoutIntent) && str_starts_with($checkoutIntent, '/checkout/')) {
+            $request->session()->put('checkout_after_auth', $checkoutIntent);
+        } else {
+            $request->session()->forget('checkout_after_auth');
+        }
 
         if (! $this->hasGoogleConfiguration()) {
             return redirect()->route($intent)->withErrors([
@@ -181,9 +187,17 @@ class GoogleAuthController
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $checkoutIntent = $request->session()->pull('checkout_after_auth');
 
         if ($result['created']) {
             CresciasNotifier::welcome($user);
+        }
+
+        if (is_string($checkoutIntent)
+            && str_starts_with($checkoutIntent, '/checkout/')
+            && parse_url($checkoutIntent, PHP_URL_HOST) === null
+        ) {
+            return redirect()->to($checkoutIntent);
         }
 
         return redirect()->route('dashboard');

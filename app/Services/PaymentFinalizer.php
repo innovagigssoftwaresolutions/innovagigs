@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Creators;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Wallet;
@@ -91,6 +92,35 @@ class PaymentFinalizer
             if (! is_numeric($commissionPercentage) || (float) $commissionPercentage < 0 || (float) $commissionPercentage > 100) {
                 throw new RuntimeException('The payment contains an invalid commission snapshot.');
             }
+
+            // Decision #7 (F-14): Never silently convert currencies or credit NGN to a non-Nigerian creator.
+            $creator = Creators::query()->find($payment->creator_id);
+            $crossCurrency = $settlementCurrency !== $currency;
+            $ngnForNonNigerian = $settlementCurrency === 'NGN' && $creator && ! $creator->isNigerian();
+            if ($crossCurrency || $ngnForNonNigerian) {
+                $reason = $crossCurrency
+                    ? "Settlement currency ({$settlementCurrency}) differs from charge currency ({$currency}); held for manual verification."
+                    : 'NGN settlement received for a non-Nigerian educator; held for manual verification.';
+
+                $payment->update([
+                    'gateway_checkout_id' => $checkoutId ?: $payment->gateway_checkout_id,
+                    'gateway_charge_id' => $chargeId ?: $payment->gateway_charge_id,
+                    'gateway_transaction_reference' => $chargeId ?: $payment->gateway_transaction_reference,
+                    'gateway_payload' => $payload,
+                    'status' => Payment::REQUIRES_VERIFICATION,
+                    'processing_fee' => $fee,
+                    'processing_fee_currency' => $feeCurrency,
+                    'processing_fee_bearer' => $feeBearer,
+                    'actual_collected_amount' => $amount,
+                    'settlement_amount' => $settlementAmount,
+                    'settlement_currency' => $settlementCurrency,
+                    'failure_reason' => $reason,
+                    'last_reconciliation_at' => now(),
+                ]);
+
+                return;
+            }
+
             $commissionAmount = $this->percentageAmount($settlementAmount, $commissionPercentage);
             $educatorNet = bcsub($settlementAmount, $commissionAmount, 2);
 
@@ -236,13 +266,7 @@ class PaymentFinalizer
 
                 $withdrawalLiabilities = Withdrawal::query()
                     ->where('currency', $currency)
-                    ->whereIn('status', [
-                        Withdrawal::REQUESTED,
-                        Withdrawal::AWAITING_OTP,
-                        Withdrawal::PENDING_REVIEW,
-                        Withdrawal::APPROVED,
-                        Withdrawal::PROCESSING,
-                    ])
+                    ->whereIn('status', Withdrawal::RESERVED_STATUSES)
                     ->get(['total_debited'])
                     ->reduce(fn (string $total, Withdrawal $withdrawal) => bcadd($total, (string) $withdrawal->total_debited, 2), '0.00');
 

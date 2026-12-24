@@ -38,11 +38,21 @@ Route::prefix('admin')->name('admin.')->middleware(['admin', 'verified'])->group
     // Reviews moderation
     Route::get('reviews', \App\Livewire\Admin\Reviews\Index::class)->name('reviews.index');
 
+    // Email campaigns
+    Route::get('campaigns', \App\Livewire\Admin\Campaigns\Index::class)->name('campaigns.index');
+
     // Educator applications (existing approval workflow)
     Route::get('educator-applications', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'index'])->name('educator-applications.index');
     Route::get('educator-applications/{application}', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'show'])->name('educator-applications.show');
     Route::post('educator-applications/{application}/approve', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'approve'])->name('educator-applications.approve');
     Route::post('educator-applications/{application}/reject', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'reject'])->name('educator-applications.reject');
+
+    // KYC & payout destination review (primary admin only, enforced in controller/component)
+    Route::get('kyc', \App\Livewire\Admin\Kyc\Index::class)->name('kyc.index');
+    Route::get('kyc/{submission}/document/{type}', [\App\Http\Controllers\Admin\KycDocumentController::class, 'show'])
+        ->whereIn('type', ['id', 'supporting'])
+        ->name('kyc.document');
+    Route::get('withdrawals', \App\Livewire\Admin\Withdrawals\Index::class)->name('withdrawals.index');
 
     // Administrators
     Route::get('administrators', \App\Livewire\Admin\Administrators\Index::class)->name('administrators.index');

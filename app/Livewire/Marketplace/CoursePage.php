@@ -49,8 +49,8 @@ class CoursePage extends Component
         $this->course = Course::where('slug', $slug)
             ->with([
                 'creator:id,name,avatar,bio,meta',
-                'modules' => fn ($q) => $q->select('id', 'course_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
-                'modules.lessons' => fn ($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order'),
+                'modules' => fn ($q) => $q->select('id', 'course_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order')->orderBy('id'),
+                'modules.lessons' => fn ($q) => $q->select('id', 'module_id', 'title', 'slug', 'order', 'published')->where('published', true)->orderBy('order')->orderBy('id'),
             ])
             ->firstOrFail();
 
@@ -221,7 +221,13 @@ class CoursePage extends Component
             $this->course->setAttribute('review_count', $this->reviewsCount);
         }
 
-        return view('livewire.marketplace.course-page')
+        // Recomputed server-side on every render; never taken from client state.
+        $hasAccess = Auth::check() && \App\Support\Entitlement::canLearn(Auth::user(), $this->course);
+
+        return view('livewire.marketplace.course-page', [
+            'hasAccess' => $hasAccess,
+            'previewLessonIds' => $hasAccess ? [] : \App\Support\CoursePreview::previewLessonIds($this->course),
+        ])
             ->layout('components.layouts.public', [
                 'title' => $this->course->name,
                 'description' => $this->course->description,

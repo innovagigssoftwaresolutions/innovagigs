@@ -27,6 +27,8 @@ Route::prefix('creator')->name('creator.')->middleware(['creator'])->group(funct
         ->middleware('verified')->name('courses.edit');
     Route::get('reviews', \App\Livewire\Creator\Reviews::class)->name('reviews');
     Route::get('income', \App\Livewire\Creator\Income::class)->name('income');
+    Route::get('kyc', \App\Livewire\Creator\Kyc::class)->name('kyc');
+    Route::get('withdrawals', \App\Livewire\Creator\Withdrawals::class)->name('withdrawals');
     Route::get('purchases', \App\Livewire\Creator\Purchases::class)->name('purchases');
     Route::get('profile', \App\Livewire\Creator\Profile::class)->name('profile');
     Route::get('settings/security', \App\Livewire\Creator\Security::class)->name('security');

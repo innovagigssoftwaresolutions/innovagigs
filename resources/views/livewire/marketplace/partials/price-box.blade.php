@@ -26,7 +26,7 @@
         </a>
         <p class="ig-meta text-[12.5px] text-center">✓ Already enrolled — in your library.</p>
     @else
-        <a href="{{ route('buy', $course->slug) }}" class="ig-btn ig-btn-primary ig-btn-block">
+        <a href="{{ route('buy', ['slug' => $course->slug, 'currency' => $displayCurrency]) }}" class="ig-btn ig-btn-primary ig-btn-block">
             {{ $price > 0 ? 'Buy this course' : 'Enrol now' }} <span aria-hidden="true">→</span>
         </a>
         <p class="ig-meta text-[12.5px] text-center">Full access · Learn at your own pace</p>

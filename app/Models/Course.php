@@ -42,6 +42,7 @@ class Course extends Model
         'version',
         'parent_course_id',
         'published',
+        'free_preview_lessons',
         'moderation_status',
         'submitted_at',
         'approved_at',
@@ -58,6 +59,7 @@ class Course extends Model
     protected $casts = [
         'meta' => 'array',
         'published' => 'boolean',
+        'free_preview_lessons' => 'integer',
         'price' => 'decimal:2',
         'price_ngn' => 'decimal:2',
         'price_usd' => 'decimal:2',
@@ -109,6 +111,22 @@ class Course extends Model
     public function isApproved(): bool
     {
         return $this->moderation_status === self::STATUS_PUBLISHED;
+    }
+
+    /**
+     * Number of first published lessons publicly previewable (0–3).
+     * Backward-compatible default of 3 when unset on legacy rows.
+     */
+    public function freePreviewLessonsCount(): int
+    {
+        if ($this->free_preview_lessons === null) {
+            return \App\Support\CoursePreview::DEFAULT_FREE_LESSONS;
+        }
+
+        return max(
+            \App\Support\CoursePreview::MIN_FREE_LESSONS,
+            min(\App\Support\CoursePreview::MAX_FREE_LESSONS, (int) $this->free_preview_lessons)
+        );
     }
 
     public function publicPriceCurrency(): string

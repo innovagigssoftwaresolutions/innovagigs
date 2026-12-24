@@ -27,6 +27,10 @@
                 <flux:navlist.group :heading="__('Users')" class="grid">
                     <flux:navlist.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>{{ __('Customers') }}</flux:navlist.item>
                     <flux:navlist.item icon="academic-cap" :href="route('admin.creators.index')" :current="request()->routeIs('admin.creators.*')" wire:navigate>{{ __('Creators') }}</flux:navlist.item>
+                    @if (auth()->user()?->isPrimaryAdmin())
+                        <flux:navlist.item icon="identification" :href="route('admin.kyc.index')" :current="request()->routeIs('admin.kyc.*')" wire:navigate>{{ __('KYC & Payouts') }}</flux:navlist.item>
+                        <flux:navlist.item icon="banknotes" :href="route('admin.withdrawals.index')" :current="request()->routeIs('admin.withdrawals.*')" wire:navigate>{{ __('Withdrawals') }}</flux:navlist.item>
+                    @endif
                     <flux:navlist.item icon="shield-check" :href="route('admin.administrators.index')" :current="request()->routeIs('admin.administrators.*')" wire:navigate>{{ __('Administrators') }}</flux:navlist.item>
                 </flux:navlist.group>
 
@@ -39,6 +43,10 @@
 
                 <flux:navlist.group :heading="__('Commerce')" class="grid">
                     <flux:navlist.item icon="shopping-bag" :href="route('admin.purchases.index')" :current="request()->routeIs('admin.purchases.*')" wire:navigate>{{ __('Purchases') }}</flux:navlist.item>
+                </flux:navlist.group>
+
+                <flux:navlist.group :heading="__('Communication')" class="grid">
+                    <flux:navlist.item icon="envelope" :href="route('admin.campaigns.index')" :current="request()->routeIs('admin.campaigns.*')" wire:navigate>{{ __('Email Campaigns') }}</flux:navlist.item>
                 </flux:navlist.group>
 
                 <flux:navlist.group :heading="__('System')" class="grid">

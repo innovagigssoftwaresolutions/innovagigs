@@ -108,6 +108,11 @@ Route::get('/', function () {
 
 Route::get('courses', \App\Livewire\Marketplace\Browse::class)->name('courses');
 Route::get('courses/{slug}', \App\Livewire\Marketplace\CoursePage::class)->name('course.show');
+// Free preview of the first three published lessons. Guests allowed; the
+// controller + CoursePolicy::previewLesson refuse every other lesson.
+Route::get('courses/{slug}/preview/{lessonSlug}', [\App\Http\Controllers\CoursePreviewController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('course.preview');
 
 Route::view('why-choose-us', 'pages.why')->name('why');
 Route::view('faq', 'pages.faq')->name('faq');
@@ -150,14 +155,21 @@ Route::get('sitemap.xml', function () {
 
 // Buy entry: preserves purchase intent across login/register, then hands to checkout.
 // Suspended courses are never purchasable.
-Route::get('buy/{slug}', function ($slug) {
+Route::get('buy/{slug}', function ($slug, \Illuminate\Http\Request $request) {
     $course = \App\Models\Course::visible()->where('slug', $slug)->firstOrFail();
+    $currency = strtoupper(trim((string) $request->query('currency', '')));
+    $validCurrency = in_array($currency, ['NGN', 'USD'], true)
+        && $course->priceForCurrency($currency) !== null;
+    $checkoutUrl = route('checkout', [
+        'course' => $course->slug,
+        'currency' => $validCurrency ? $currency : null,
+    ], false);
 
     if (auth()->check()) {
-        return redirect()->route('checkout', $course->slug);
+        return redirect()->to($checkoutUrl);
     }
 
-    session(['checkout_after_auth' => route('checkout', $course->slug, false)]);
+    session(['checkout_after_auth' => $checkoutUrl]);
 
     return redirect()->route('login');
 })->name('buy');

@@ -23,6 +23,7 @@ class CourseBuilder extends Component
     public string $price = '0';
     public string $priceNgn = '0';
     public string $priceUsd = '0';
+    public int|string $freePreviewLessons = 3;
     public $thumbnailUpload = null;
     public ?string $thumbnailPreview = null;
 
@@ -83,6 +84,7 @@ class CourseBuilder extends Component
         $this->price = (string) ($course->price ?? 0);
         $this->priceNgn = (string) ($course->price_ngn ?? $course->price ?? 0);
         $this->priceUsd = (string) ($course->price_usd ?? 0);
+        $this->freePreviewLessons = $course->freePreviewLessonsCount();
     }
 
     // ---------- basics ----------
@@ -100,6 +102,7 @@ class CourseBuilder extends Component
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:20000',
             'priceUsd' => 'nullable|numeric|min:0|max:1000000',
+            'freePreviewLessons' => ['required', 'integer', 'in:0,1,2,3'],
             'thumbnailUpload' => 'nullable|image|max:5120',
         ];
         if ($creator->isNigerian()) {
@@ -120,6 +123,7 @@ class CourseBuilder extends Component
             'description' => trim($this->description) ?: null,
             'price' => (float) $legacyPrice,
             'price_usd' => $priceUsd !== null ? (float) $priceUsd : null,
+            'free_preview_lessons' => (int) $validated['freePreviewLessons'],
         ];
         if ($creator->isNigerian()) {
             $data['price_ngn'] = $priceNgn !== null ? (float) $priceNgn : null;

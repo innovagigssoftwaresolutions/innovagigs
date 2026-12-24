@@ -69,6 +69,20 @@ class CoursePolicy
         return $course->isVisible() && ! $user->isSuspended();
     }
 
+    /**
+     * Free preview: anyone (including guests) may open one of the first
+     * CoursePreview::FREE_LESSONS published lessons of a visible course.
+     * This never grants access to any other lesson or to downloads.
+     */
+    public function previewLesson(?User $user, Course $course, \App\Models\Lesson $lesson): bool
+    {
+        if ($user?->isSuspended()) {
+            return false;
+        }
+
+        return \App\Support\CoursePreview::isPreviewable($course, $lesson);
+    }
+
     /** Learning access = real entitlement, never mere login. */
     public function learn(User $user, Course $course): bool
     {
