@@ -5,9 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
-class creators extends Model
+class Creators extends Model
 {
     use HasFactory;
+
+    protected $table = 'creators';
 
     protected $fillable = [
         'user_id',
