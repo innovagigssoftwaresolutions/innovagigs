@@ -38,7 +38,7 @@
                     <label class="block text-[13px] font-bold mb-1.5" style="color: var(--ig-ink);">Email address</label>
                     <input type="email" value="{{ auth()->user()->email }}" disabled
                         class="w-full rounded-xl border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line); background: #f8fafc; color: var(--ig-muted);">
-                    <p class="ig-meta text-[12px] mt-1">Email is tied to your educator account and cannot be changed here.</p>
+                    <p class="ig-meta text-[12px] mt-1">To change your email address safely, use the Email Address section below.</p>
                 </div>
 
                 <div>
@@ -83,6 +83,102 @@
                     @endif
                 </div>
             </form>
+        </section>
+
+        {{-- Secure Email Address Change --}}
+        <section class="ig-card p-5 sm:p-6 space-y-4" aria-label="Change email address">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="ig-h2 text-[17px]">Change email address</h2>
+                    <p class="ig-meta text-[12.5px] mt-0.5">
+                        @if ($kycApproved)
+                            Your account is KYC-verified. Changing your email requires your password, an authorization code sent to your <strong>current email</strong>, and a verification code sent to your <strong>new email</strong>.
+                        @else
+                            Changing your email requires your current password and a 6-digit verification code sent to your <strong>new email</strong>.
+                        @endif
+                    </p>
+                </div>
+                <span class="ig-chip {{ $kycApproved ? 'is-green' : 'is-blue' }}">
+                    {{ $kycApproved ? 'KYC Verified · Dual OTP' : 'Pre-KYC · New Email OTP' }}
+                </span>
+            </div>
+
+            @if (session('email_change_status'))
+                <div class="rounded-xl border px-4 py-3 text-[13px] font-semibold" role="status" style="border-color: #bbf7d0; background: #f0fdf4; color: #15803d;">
+                    {{ session('email_change_status') }}
+                </div>
+            @endif
+            @error('emailChange')
+                <div class="rounded-xl border px-4 py-3 text-[13px]" role="alert" style="border-color: #fecaca; background: #fef2f2; color: #b91c1c;">
+                    {{ $message }}
+                </div>
+            @enderror
+
+            @if ($activeEmailChange && $activeEmailChange->isAwaitingOldOtp())
+                <div class="rounded-xl border px-5 py-4 space-y-3" style="border-color: #bfdbfe; background: #eff6ff;">
+                    <p class="text-[13.5px] font-bold" style="color: #1e40af;">Step 1 of 2: Authorize from your current email</p>
+                    <p class="text-[12.5px]" style="color: #1e3a8a;">
+                        Enter the 6-digit code sent to <strong>{{ $activeEmailChange->old_email }}</strong> to authorize changing your email to <strong>{{ $activeEmailChange->new_email }}</strong>.
+                    </p>
+                    <form wire:submit="verifyOldEmailOtp" class="flex flex-wrap items-end gap-2.5">
+                        <div>
+                            <label for="old-email-otp" class="block text-[12.5px] font-bold mb-1">Current email code</label>
+                            <input id="old-email-otp" type="text" maxlength="6" inputmode="numeric" wire:model="oldEmailOtp" placeholder="123456"
+                                class="w-40 rounded-xl border px-3.5 py-2 text-[14px] font-mono tracking-widest bg-white" style="border-color: var(--ig-line);">
+                        </div>
+                        <button type="submit" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Verify current email</button>
+                        <button type="button" wire:click="resendEmailChangeOtp" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px; background: #fff;">Resend</button>
+                        <button type="button" wire:click="cancelEmailChange" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px; color: #b91c1c; background: #fff;">Cancel</button>
+                    </form>
+                    @error('oldEmailOtp') <p class="text-[12px]" style="color: #dc2626;">{{ $message }}</p> @enderror
+                </div>
+            @elseif ($activeEmailChange && $activeEmailChange->isAwaitingNewOtp())
+                <div class="rounded-xl border px-5 py-4 space-y-3" style="border-color: #bbf7d0; background: #f0fdf4;">
+                    <p class="text-[13.5px] font-bold" style="color: #166534;">
+                        {{ $activeEmailChange->requires_old_email_otp ? 'Step 2 of 2: Confirm your new email' : 'Confirm your new email' }}
+                    </p>
+                    <p class="text-[12.5px]" style="color: #15803d;">
+                        Enter the 6-digit verification code sent to <strong>{{ $activeEmailChange->new_email }}</strong> to complete the email update.
+                    </p>
+                    <form wire:submit="verifyNewEmailOtp" class="flex flex-wrap items-end gap-2.5">
+                        <div>
+                            <label for="new-email-otp" class="block text-[12.5px] font-bold mb-1">New email code</label>
+                            <input id="new-email-otp" type="text" maxlength="6" inputmode="numeric" wire:model="newEmailOtp" placeholder="123456"
+                                class="w-40 rounded-xl border px-3.5 py-2 text-[14px] font-mono tracking-widest bg-white" style="border-color: var(--ig-line);">
+                        </div>
+                        <button type="submit" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">Verify &amp; update email</button>
+                        <button type="button" wire:click="resendEmailChangeOtp" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px; background: #fff;">Resend</button>
+                        <button type="button" wire:click="cancelEmailChange" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px; color: #b91c1c; background: #fff;">Cancel</button>
+                    </form>
+                    @error('newEmailOtp') <p class="text-[12px]" style="color: #dc2626;">{{ $message }}</p> @enderror
+                </div>
+            @else
+                <form wire:submit="startEmailChange" class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="chg-new-email" class="block text-[13px] font-bold mb-1">New email address</label>
+                        <input id="chg-new-email" type="email" wire:model="newEmail" placeholder="you@example.com"
+                            class="w-full rounded-xl border px-3.5 py-2.5 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                        @error('newEmail') <p class="text-[12px] mt-1" style="color: #dc2626;">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="chg-curr-pass" class="block text-[13px] font-bold mb-1">Current password</label>
+                        <input id="chg-curr-pass" type="password" wire:model="currentPasswordForEmail" autocomplete="current-password"
+                            class="w-full rounded-xl border px-3.5 py-2.5 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                        @error('currentPasswordForEmail') <p class="text-[12px] mt-1" style="color: #dc2626;">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                        <button type="submit" wire:loading.attr="disabled" class="ig-btn ig-btn-primary" style="min-height: 40px; font-size: 13px;">
+                            <span wire:loading.remove wire:target="startEmailChange">
+                                {{ $kycApproved ? 'Send authorization code to current email' : 'Send verification code to new email' }}
+                            </span>
+                            <span wire:loading wire:target="startEmailChange">Sending…</span>
+                        </button>
+                        @if ($kycApproved)
+                            <span class="ig-meta text-[12px]">Lost access to your old email? Contact support for admin-assisted recovery.</span>
+                        @endif
+                    </div>
+                </form>
+            @endif
         </section>
 
         <section class="ig-card p-5 sm:p-6" aria-label="Security">

@@ -2,10 +2,14 @@
 
 namespace App\Livewire\Creator;
 
+use App\Models\CreatorEmailChangeRequest;
+use App\Services\BachsService;
+use App\Services\CreatorEmailChangeService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use RuntimeException;
 
 class Profile extends Component
 {
@@ -18,6 +22,12 @@ class Profile extends Component
     public string $bio = '';
 
     public $avatarUpload = null;
+
+    // Secure email change form
+    public string $newEmail = '';
+    public string $currentPasswordForEmail = '';
+    public string $oldEmailOtp = '';
+    public string $newEmailOtp = '';
 
     public function mount(): void
     {
@@ -94,14 +104,132 @@ class Profile extends Component
         session()->flash('status', 'Your creator profile was updated.');
     }
 
+    public function startEmailChange(CreatorEmailChangeService $service): void
+    {
+        $profile = $this->creatorProfile();
+        Gate::authorize('update', $profile);
+
+        $this->validate([
+            'newEmail' => ['required', 'email', 'max:255'],
+            'currentPasswordForEmail' => ['required', 'string'],
+        ], [
+            'currentPasswordForEmail.required' => 'Enter your current password to change your email.',
+        ]);
+
+        try {
+            $req = $service->initiate($profile, auth()->user(), $this->currentPasswordForEmail, $this->newEmail);
+            $this->currentPasswordForEmail = '';
+            $this->oldEmailOtp = '';
+            $this->newEmailOtp = '';
+
+            $msg = $req->isAwaitingOldOtp()
+                ? 'Because your account is KYC-verified, we sent a 6-digit authorization code to your current email address first.'
+                : 'We sent a 6-digit verification code to your new email address. Enter it below to complete the change.';
+
+            session()->flash('email_change_status', $msg);
+        } catch (RuntimeException $e) {
+            $this->addError('emailChange', $e->getMessage());
+        }
+    }
+
+    public function verifyOldEmailOtp(CreatorEmailChangeService $service): void
+    {
+        $profile = $this->creatorProfile();
+        Gate::authorize('update', $profile);
+
+        $active = $this->activeEmailChangeRequest($profile->id);
+        if (! $active) {
+            $this->addError('emailChange', 'No active email change request found.');
+            return;
+        }
+
+        try {
+            $service->verifyOldEmailOtp($active, $profile->id, $this->oldEmailOtp);
+            $this->oldEmailOtp = '';
+            session()->flash('email_change_status', 'Current email authorized! We have now sent a 6-digit verification code to your new email address.');
+        } catch (RuntimeException $e) {
+            $this->addError('oldEmailOtp', $e->getMessage());
+        }
+    }
+
+    public function verifyNewEmailOtp(CreatorEmailChangeService $service, BachsService $bachs): void
+    {
+        $profile = $this->creatorProfile();
+        Gate::authorize('update', $profile);
+
+        $active = $this->activeEmailChangeRequest($profile->id);
+        if (! $active) {
+            $this->addError('emailChange', 'No active email change request found.');
+            return;
+        }
+
+        try {
+            $service->verifyNewEmailOtpAndComplete($active, $profile->id, $this->newEmailOtp, $bachs);
+            $this->newEmail = '';
+            $this->newEmailOtp = '';
+            $this->oldEmailOtp = '';
+            auth()->user()->refresh();
+            session()->flash('email_change_status', 'Your email address has been updated and verified.');
+        } catch (RuntimeException $e) {
+            $this->addError('newEmailOtp', $e->getMessage());
+        }
+    }
+
+    public function resendEmailChangeOtp(CreatorEmailChangeService $service): void
+    {
+        $profile = $this->creatorProfile();
+        Gate::authorize('update', $profile);
+
+        $active = $this->activeEmailChangeRequest($profile->id);
+        if (! $active) {
+            $this->addError('emailChange', 'No active email change request found.');
+            return;
+        }
+
+        try {
+            $service->resendCurrentOtp($active, $profile->id);
+            session()->flash('email_change_status', 'A new verification code has been sent.');
+        } catch (RuntimeException $e) {
+            $this->addError('emailChange', $e->getMessage());
+        }
+    }
+
+    public function cancelEmailChange(CreatorEmailChangeService $service): void
+    {
+        $profile = $this->creatorProfile();
+        Gate::authorize('update', $profile);
+
+        if ($active = $this->activeEmailChangeRequest($profile->id)) {
+            $service->cancel($active, $profile->id);
+        }
+
+        $this->newEmail = '';
+        $this->currentPasswordForEmail = '';
+        $this->oldEmailOtp = '';
+        $this->newEmailOtp = '';
+        session()->flash('email_change_status', 'Email change request cancelled.');
+    }
+
+    private function activeEmailChangeRequest(int $creatorId): ?CreatorEmailChangeRequest
+    {
+        return CreatorEmailChangeRequest::where('creator_id', $creatorId)
+            ->whereNull('completed_at')
+            ->whereNull('cancelled_at')
+            ->latest('id')
+            ->first();
+    }
+
     public function render()
     {
         $profile = $this->creatorProfile();
         $countryLocked = $profile->isKycApproved();
+        $activeEmailChange = $this->activeEmailChangeRequest($profile->id);
 
         return view('livewire.creator.profile', [
             'profile' => $profile,
             'countryLocked' => $countryLocked,
+            'kycApproved' => $countryLocked,
+            'activeEmailChange' => $activeEmailChange,
             'countries' => \App\Support\Countries::all(),
         ])->layout('components.layouts.creator', ['title' => 'Creator Profile']);
     }
