@@ -99,10 +99,21 @@
                         <input type="number" min="0" step="0.01" wire:model="priceUsd" class="w-36 rounded-lg border px-3 py-2 text-[14px]" style="border-color: var(--ig-line);">
                         @error('priceUsd') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                     </div>
+                    <div>
+                        <label for="cb-free-preview" class="block text-[13px] font-bold mb-1">Free preview lessons</label>
+                        <select id="cb-free-preview" wire:model="freePreviewLessons" class="rounded-lg border px-3 py-2 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                            <option value="0">0 lessons</option>
+                            <option value="1">1 lesson</option>
+                            <option value="2">2 lessons</option>
+                            <option value="3">3 lessons</option>
+                        </select>
+                        @error('freePreviewLessons') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+                    </div>
                     <button class="ig-btn ig-btn-ghost" wire:loading.attr="disabled" wire:target="saveBasics,thumbnailUpload" style="font-size: 13px; min-height: 38px;">
                         <span wire:loading.remove wire:target="saveBasics,thumbnailUpload">Save details</span><span wire:loading wire:target="saveBasics,thumbnailUpload">Saving…</span>
                     </button>
                 </div>
+                <p class="ig-meta text-[12px]">Choose how many of your first published lessons buyers can watch for free before purchasing your course. Changes apply immediately.</p>
             </div>
         </form>
     </section>

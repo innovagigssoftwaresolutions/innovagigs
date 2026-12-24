@@ -1,5 +1,8 @@
 @php
-    $url = $cell->content['url'] ?? null;
+    $isPrivate = ($cell->content['disk'] ?? null) === 'local' && ! empty($cell->content['path']);
+    $url = $isPrivate && isset($course, $lesson)
+        ? route('learn.cell.download', [$course->slug, $lesson->slug, $cell->id])
+        : ($cell->content['url'] ?? null);
     $name = $cell->content['display_name'] ?? $cell->content['name'] ?? 'Download file';
     $originalName = $cell->content['original_name'] ?? $cell->content['name'] ?? $name;
     $bytes = (int) ($cell->content['size'] ?? 0);

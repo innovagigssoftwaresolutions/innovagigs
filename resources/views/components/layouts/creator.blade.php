@@ -49,6 +49,12 @@
                 <flux:navlist.item icon="banknotes" :href="route('creator.income')"
                     :current="request()->routeIs('creator.income')" wire:navigate>{{ __('Income') }}
                 </flux:navlist.item>
+                <flux:navlist.item icon="identification" :href="route('creator.kyc')"
+                    :current="request()->routeIs('creator.kyc')" wire:navigate>{{ __('KYC & Payouts') }}
+                </flux:navlist.item>
+                <flux:navlist.item icon="arrow-up-tray" :href="route('creator.withdrawals')"
+                    :current="request()->routeIs('creator.withdrawals')" wire:navigate>{{ __('Withdrawals') }}
+                </flux:navlist.item>
                 <flux:navlist.item icon="shopping-bag" :href="route('creator.purchases')"
                     :current="request()->routeIs('creator.purchases')" wire:navigate>{{ __('Purchases') }}
                 </flux:navlist.item>

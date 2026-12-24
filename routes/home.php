@@ -108,6 +108,11 @@ Route::get('/', function () {
 
 Route::get('courses', \App\Livewire\Marketplace\Browse::class)->name('courses');
 Route::get('courses/{slug}', \App\Livewire\Marketplace\CoursePage::class)->name('course.show');
+// Free preview of the first three published lessons. Guests allowed; the
+// controller + CoursePolicy::previewLesson refuse every other lesson.
+Route::get('courses/{slug}/preview/{lessonSlug}', [\App\Http\Controllers\CoursePreviewController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('course.preview');
 
 Route::view('why-choose-us', 'pages.why')->name('why');
 Route::view('faq', 'pages.faq')->name('faq');

@@ -10,6 +10,13 @@
                         <span class="ig-chip is-blue">{{ $course->meta['level'] }}</span>
                     @endif
                     <span class="ig-chip">{{ $totalLessons }} lessons · {{ $moduleCount }} modules</span>
+                    @if (! $hasAccess)
+                        @if (count($previewLessonIds) > 0)
+                            <span class="ig-chip is-green">{{ count($previewLessonIds) }} free {{ \Illuminate\Support\Str::plural('preview lesson', count($previewLessonIds)) }}</span>
+                        @else
+                            <span class="ig-chip">All lessons locked until purchase</span>
+                        @endif
+                    @endif
                 </div>
                 <h1 class="ig-display text-[26px] sm:text-[32px] mt-2">{{ $course->name }}</h1>
                 @if ($course->description)
@@ -26,7 +33,21 @@
 
                 {{-- Curriculum --}}
                 <section aria-label="Course content" class="mt-8">
-                    <h2 class="ig-h2 text-[20px]">Course content</h2>
+                    @if (session('preview_locked'))
+                        <p class="ig-card p-3 mb-3 text-[13px] font-semibold" role="status" style="color: var(--ig-ink);">🔒 {{ session('preview_locked') }}</p>
+                    @endif
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="ig-h2 text-[20px]">Course content</h2>
+                        @if (! $hasAccess)
+                            <span class="ig-meta text-[12.5px]">
+                                @if (count($previewLessonIds) > 0)
+                                    Preview {{ count($previewLessonIds) }} of {{ $totalLessons }} {{ \Illuminate\Support\Str::plural('lesson', $totalLessons) }} free
+                                @else
+                                    All {{ $totalLessons }} {{ \Illuminate\Support\Str::plural('lesson', $totalLessons) }} unlock after purchase
+                                @endif
+                            </span>
+                        @endif
+                    </div>
                     <div class="space-y-3 mt-4">
                         @foreach ($course->modules as $mi => $module)
                             <details class="ig-module" @if ($mi === 0) open @endif>
@@ -42,15 +63,24 @@
                                 </summary>
                                 <ul class="px-4 pb-4 space-y-1">
                                     @foreach ($module->lessons as $lesson)
+                                        @php $isPreview = ! $hasAccess && in_array((int) $lesson->id, $previewLessonIds, true); @endphp
                                         <li class="flex items-center gap-2.5 px-2 py-2.5 min-h-[44px] rounded-[10px]">
-                                            <span aria-hidden="true" class="ig-meta text-[12px]">{{ $enrolled ? '○' : '🔒' }}</span>
-                                            @if ($enrolled)
+                                            <span aria-hidden="true" class="ig-meta text-[12px]">{{ $hasAccess ? '○' : ($isPreview ? '▶' : '🔒') }}</span>
+                                            @if ($hasAccess)
                                                 <a href="{{ route('learn.lesson', [$course->slug, $lesson->slug]) }}"
                                                     class="text-[14px] font-semibold hover:underline truncate" style="color: var(--ig-ink);">
                                                     {{ $lesson->title }}
                                                 </a>
+                                            @elseif ($isPreview)
+                                                <a href="{{ route('course.preview', [$course->slug, $lesson->slug]) }}"
+                                                    class="text-[14px] font-semibold hover:underline truncate" style="color: var(--ig-ink);">
+                                                    {{ $lesson->title }}
+                                                </a>
+                                                <span class="ig-chip is-green shrink-0 ml-auto" style="font-size: 10.5px;">FREE PREVIEW</span>
                                             @else
                                                 <span class="text-[14px] font-medium truncate" style="color: var(--ig-muted);">{{ $lesson->title }}</span>
+                                                <span class="ig-meta text-[11px] font-semibold shrink-0 ml-auto">Locked</span>
+                                                <span class="sr-only">(locked until purchase)</span>
                                             @endif
                                         </li>
                                     @endforeach
@@ -58,8 +88,12 @@
                             </details>
                         @endforeach
                     </div>
-                    @if (!$enrolled)
-                        <p class="ig-meta mt-3 text-[12.5px]">🔒 Enrol to unlock all lessons and track your progress.</p>
+                    @if (! $hasAccess)
+                        <p class="ig-meta mt-3 text-[12.5px]">
+                            @if (count($previewLessonIds))▶ Lessons marked FREE PREVIEW are open to everyone. @endif🔒 Buy the course to unlock all {{ $totalLessons }} lessons and track your progress.
+                        </p>
+                        <a href="{{ route('buy', ['slug' => $course->slug, 'currency' => $course->publicPriceCurrency()]) }}"
+                            class="ig-btn ig-btn-primary mt-3" style="min-height: 44px;">Buy this course →</a>
                     @endif
                 </section>
 

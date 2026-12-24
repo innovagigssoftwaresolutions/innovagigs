@@ -54,11 +54,26 @@ class Profile extends Component
         $user = auth()->user();
         $user->forceFill(['name' => trim($this->name)])->save();
 
+        $newCountry = strtoupper(trim($this->country));
+        $hasApprovedKyc = $profile->isKycApproved();
+
+        if ($hasApprovedKyc && $newCountry !== $profile->countryCode()) {
+            $this->addError('country', 'Country is locked after KYC approval. Visit Identity Verification & Payouts to submit a country-change request.');
+            return;
+        }
+
+        if (! \App\Support\Countries::isValid($newCountry)) {
+            $this->addError('country', 'Please select a valid country from the list.');
+            return;
+        }
+
         $meta = is_array($profile->meta) ? $profile->meta : [];
-        $meta['country'] = strtoupper(trim($this->country));
+        $authoritativeCountry = $hasApprovedKyc ? $profile->countryCode() : $newCountry;
+        $meta['country'] = $authoritativeCountry;
 
         $data = [
             'name' => trim($this->name),
+            'country' => $authoritativeCountry,
             'meta' => $meta,
             'phone' => trim($this->phone) ?: null,
             'bio' => trim($this->bio) ?: null,
@@ -81,8 +96,13 @@ class Profile extends Component
 
     public function render()
     {
+        $profile = $this->creatorProfile();
+        $countryLocked = $profile->isKycApproved();
+
         return view('livewire.creator.profile', [
-            'profile' => $this->creatorProfile(),
+            'profile' => $profile,
+            'countryLocked' => $countryLocked,
+            'countries' => \App\Support\Countries::all(),
         ])->layout('components.layouts.creator', ['title' => 'Creator Profile']);
     }
 }

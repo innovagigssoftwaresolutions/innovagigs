@@ -730,21 +730,25 @@ class LessonBuilder extends Component
         ];
 
         if ($this->fileUpload) {
-            $old = $this->editingId
-                ? $this->lesson->cells()->findOrFail($this->editingId)->content['path'] ?? null
-                : null;
+            $oldCell = $this->editingId ? $this->lesson->cells()->findOrFail($this->editingId)->content ?? [] : [];
+            $old = $oldCell['path'] ?? null;
+            $oldDisk = $oldCell['disk'] ?? 'public';
 
-            $path = $this->fileUpload->store('lesson-cells', 'public');
-            $this->deleteStoredFile($old);
+            $path = $this->fileUpload->store('lesson-cells', 'local');
+            $this->deleteStoredFile($old, $oldDisk);
 
+            $data['disk'] = 'local';
             $data['path'] = $path;
-            $data['url'] = Storage::disk('public')->url($path);
+            $data['url'] = null;
             $data['original_name'] = $this->fileUpload->getClientOriginalName();
             $data['name'] = $data['display_name'] ?: $this->fileUpload->getClientOriginalName();
             $data['display_name'] = $data['name'];
             $data['size'] = $this->fileUpload->getSize();
         } elseif ($this->editingId) {
             $existing = $this->lesson->cells()->findOrFail($this->editingId)->content ?? [];
+            $data['disk'] = $existing['disk'] ?? 'public';
+            $data['path'] = $existing['path'] ?? null;
+            $data['url'] = $existing['url'] ?? null;
             $data['original_name'] = $existing['original_name'] ?? $existing['name'] ?? '';
             $data['name'] = $data['display_name']
                 ?: ($existing['display_name'] ?? $existing['name'] ?? 'Download file');
@@ -1065,10 +1069,10 @@ class LessonBuilder extends Component
         return ['text' => trim($this->form['text']), 'tone' => $this->form['tone']];
     }
 
-    protected function deleteStoredFile(?string $path): void
+    protected function deleteStoredFile(?string $path, string $disk = 'public'): void
     {
         if ($path && Str::startsWith($path, 'lesson-cells/')) {
-            Storage::disk('public')->delete($path);
+            Storage::disk($disk)->delete($path);
         }
     }
 

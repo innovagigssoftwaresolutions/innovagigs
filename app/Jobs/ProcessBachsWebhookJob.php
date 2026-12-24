@@ -2,9 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Models\CreatorBachsAccount;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
+use App\Models\Withdrawal;
+use App\Services\BachsKycService;
 use App\Services\PaymentFinalizer;
+use App\Services\WithdrawalService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -23,10 +27,31 @@ class ProcessBachsWebhookJob implements ShouldQueue
 
     public function __construct(public int $eventId) {}
 
-    public function handle(PaymentFinalizer $finalizer): void
-    {
+    public function handle(
+        PaymentFinalizer $finalizer,
+        ?WithdrawalService $withdrawals = null,
+        ?BachsKycService $kycService = null
+    ): void {
         $event = PaymentWebhookEvent::findOrFail($this->eventId);
         if (! $event->signature_valid || $event->processed_at) {
+            return;
+        }
+
+        if (str_starts_with($event->event_type, 'payout_destination.')) {
+            $this->handlePayoutDestinationEvent($event, $kycService ?? app(BachsKycService::class));
+            return;
+        }
+
+        if (str_starts_with($event->event_type, 'payout.')) {
+            $this->handlePayoutEvent($event, $withdrawals ?? app(WithdrawalService::class));
+            return;
+        }
+
+        if (str_starts_with($event->event_type, 'account.')
+            || str_starts_with($event->event_type, 'capability.')
+            || str_starts_with($event->event_type, 'person.')
+            || str_starts_with($event->event_type, 'identity.')) {
+            $this->handleConnectAccountEvent($event, $kycService ?? app(BachsKycService::class));
             return;
         }
 
@@ -67,6 +92,139 @@ class ProcessBachsWebhookJob implements ShouldQueue
                 $finalizer->finalizeSuccessful($payment, $payload);
             }
         }
+
+        $event->update([
+            'processed_at' => now(),
+            'processing_attempts' => $event->processing_attempts + 1,
+            'last_error' => null,
+        ]);
+    }
+
+    private function handlePayoutEvent(PaymentWebhookEvent $event, WithdrawalService $withdrawals): void
+    {
+        $payload = $event->payload;
+        $data = $payload['data']['object'] ?? $payload['data'] ?? $payload;
+
+        $payoutId = (string) ($data['payout_id'] ?? $data['id'] ?? '');
+        $reference = (string) ($data['reference'] ?? '');
+
+        $withdrawal = null;
+        if ($payoutId !== '') {
+            $withdrawal = Withdrawal::where('gateway_payout_id', $payoutId)->first();
+        }
+        if (! $withdrawal && $reference !== '') {
+            $withdrawal = Withdrawal::where('gateway_reference', $reference)->first();
+        }
+
+        // Prevent cross-matching if a payout ID is already bound to a different record.
+        if ($withdrawal && $payoutId !== '' && $withdrawal->gateway_payout_id
+            && $withdrawal->gateway_payout_id !== $payoutId) {
+            $withdrawal = null;
+        }
+
+        if (! $withdrawal) {
+            $event->update([
+                'last_error' => 'No local withdrawal matched this payout webhook.',
+                'processing_attempts' => $event->processing_attempts + 1,
+            ]);
+            throw new \RuntimeException('Webhook referenced an unknown withdrawal payout.');
+        }
+
+        if ($payoutId !== '' && ! $withdrawal->gateway_payout_id) {
+            $withdrawal->update(['gateway_payout_id' => $payoutId]);
+        }
+
+        $status = strtolower((string) ($data['status'] ?? ''));
+        $reason = (string) ($data['failure_reason'] ?? $data['reason'] ?? 'Bachs payout '.$status.'.');
+
+        if ($event->event_type === 'payout.paid' || $status === 'paid') {
+            $withdrawals->markSuccessful($withdrawal, $status ?: 'paid');
+        } elseif (in_array($event->event_type, ['payout.returned', 'payout.reversed'], true)
+            || in_array($status, ['returned', 'reversed'], true)) {
+            $withdrawals->markReversed($withdrawal, $reason, $status ?: 'reversed');
+        } elseif (in_array($event->event_type, ['payout.failed', 'payout.cancelled'], true)
+            || in_array($status, ['failed', 'cancelled'], true)) {
+            $withdrawals->markFailed($withdrawal, $reason, $status ?: 'failed');
+        } else {
+            $withdrawal->update([
+                'gateway_status' => $status !== '' ? $status : $withdrawal->gateway_status,
+                'last_reconciliation_at' => now(),
+            ]);
+        }
+
+        $event->update([
+            'processed_at' => now(),
+            'processing_attempts' => $event->processing_attempts + 1,
+            'last_error' => null,
+        ]);
+    }
+
+    private function handleConnectAccountEvent(PaymentWebhookEvent $event, BachsKycService $kycService): void
+    {
+        $payload = $event->payload;
+        $data = $payload['data']['object'] ?? $payload['data'] ?? $payload;
+        $accountId = (string) (
+            $payload['account']
+            ?? $payload['organization_id']
+            ?? $data['account_id']
+            ?? (str_starts_with($event->event_type, 'account.') ? ($data['id'] ?? '') : '')
+        );
+
+        if ($accountId === '') {
+            $event->update([
+                'last_error' => 'No connected account ID present in Connect webhook.',
+                'processing_attempts' => $event->processing_attempts + 1,
+            ]);
+            throw new \RuntimeException('Connect webhook missing connected account ID.');
+        }
+
+        $account = CreatorBachsAccount::with('creator')->where('account_id', $accountId)->first();
+        if (! $account || ! $account->creator) {
+            $event->update([
+                'processed_at' => now(),
+                'processing_attempts' => $event->processing_attempts + 1,
+                'last_error' => 'Ignored Connect webhook for unrecognized local account.',
+            ]);
+            return;
+        }
+
+        // For account.updated with full object, sync directly; for capability/person/identity events,
+        // pass the payload if it carries status or fetch authoritative state from Bachs.
+        $remotePayload = str_starts_with($event->event_type, 'account.') && is_array($data)
+            ? $data
+            : (isset($data['verification_status']) || isset($data['verification']) ? $data : null);
+
+        $kycService->syncAccountStatus($account->creator, $remotePayload);
+
+        $event->update([
+            'processed_at' => now(),
+            'processing_attempts' => $event->processing_attempts + 1,
+            'last_error' => null,
+        ]);
+    }
+
+    private function handlePayoutDestinationEvent(PaymentWebhookEvent $event, BachsKycService $kycService): void
+    {
+        $payload = $event->payload;
+        $data = $payload['data']['object'] ?? $payload['data'] ?? $payload;
+        $accountId = (string) ($payload['account'] ?? $payload['organization_id'] ?? $data['account_id'] ?? '');
+
+        if (! is_array($data)) {
+            throw new \RuntimeException('Invalid payout destination webhook payload.');
+        }
+
+        // Ensure event-specific status fallback if payload omits status.
+        if (empty($data['status'])) {
+            if ($event->event_type === 'payout_destination.approved') {
+                $data['status'] = 'approved';
+                $data['is_usable'] = true;
+            } elseif (in_array($event->event_type, ['payout_destination.rejected', 'payout_destination.disabled'], true)) {
+                $data['status'] = str_replace('payout_destination.', '', $event->event_type);
+                $data['is_usable'] = false;
+            }
+        }
+
+        $kycService->syncPayoutDestinationFromWebhook($data, $accountId !== '' ? $accountId : null);
 
         $event->update([
             'processed_at' => now(),

@@ -94,6 +94,18 @@
                     @error('priceUsd') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                 </div>
             </div>
+
+            <div class="rounded-xl border p-4" style="border-color: var(--ig-line); background: #f8fafc;">
+                <label for="cc-free-preview" class="block text-[13px] font-bold mb-1" style="color: var(--ig-ink);">Free preview lessons</label>
+                <p class="ig-meta text-[12.5px] mb-2.5">Choose how many of your first published lessons buyers can watch for free before purchasing your course.</p>
+                <select id="cc-free-preview" wire:model="freePreviewLessons" class="w-full sm:w-64 rounded-lg border px-3 py-2.5 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                    <option value="0">0 lessons (all lessons locked until purchase)</option>
+                    <option value="1">1 lesson</option>
+                    <option value="2">2 lessons</option>
+                    <option value="3">3 lessons</option>
+                </select>
+                @error('freePreviewLessons') <p class="text-[12.5px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
+            </div>
             </div>
         </section>
 

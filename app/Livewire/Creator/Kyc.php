@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Livewire\Creator;
+
+use App\Models\CreatorBachsAccount;
+use App\Models\EducatorPayoutProfile;
+use App\Services\BachsKycService;
+use App\Support\Countries;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
+use RuntimeException;
+
+class Kyc extends Component
+{
+    use ResolvesCreator;
+
+    // Step 1: Authoritative country selection
+    public string $countrySearch = '';
+    public string $selectedCountry = '';
+
+    // Controlled post-KYC country change request
+    public bool $showCountryChangeForm = false;
+    public string $requestedCountry = '';
+    public string $countryChangeReason = '';
+
+    // Step 2: Hosted verification link state
+    public ?string $activeVerificationUrl = null;
+    public ?string $activePayoutLinkUrl = null;
+
+    // Step 4: Payout destination form (only active after KYC approval)
+    public string $payoutCurrency = 'USD';
+    public string $destinationType = 'bank_account';
+    public string $accountName = '';
+    public string $bankName = '';
+    public string $bankCode = '';
+    public string $routingNumber = '';
+    public string $swiftCode = '';
+    public string $accountNumber = '';
+    public string $accountLabel = '';
+
+    public function mount(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+        $this->selectedCountry = $creator->selectedCountryCode() ?? '';
+        $this->accountName = $creator->name;
+        $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
+
+        // If returning from a Bachs hosted link, NEVER assume approval from the redirect alone.
+        // Instead, query Bachs for authoritative verification/destination status.
+        if (request()->boolean('returned') && $creator->bachsAccount) {
+            try {
+                $kycService->syncAccountStatus($creator, null, auth()->id());
+                if (request()->query('step') === 'payout') {
+                    $kycService->syncPayoutDestinations($creator);
+                }
+                session()->flash('kyc_status', 'Status refreshed from Bachs. Your verification state reflects Bachs\' latest decision.');
+            } catch (RuntimeException $e) {
+                $this->addError('bachs', 'Could not refresh status from Bachs right now: '.$e->getMessage());
+            }
+        }
+    }
+
+    public function saveCountry(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        $this->validate([
+            'selectedCountry' => ['required', 'string', 'size:2'],
+        ], [
+            'selectedCountry.required' => 'Please select your country from the list.',
+        ]);
+
+        try {
+            $creator = $kycService->selectCountry($creator, $this->selectedCountry, auth()->id());
+            $this->selectedCountry = $creator->selectedCountryCode() ?? '';
+            $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
+            session()->flash('country_status', 'Country saved: '.Countries::name($this->selectedCountry).' ('.$this->selectedCountry.').');
+        } catch (RuntimeException $e) {
+            $this->addError('selectedCountry', $e->getMessage());
+        }
+    }
+
+    public function submitCountryChangeRequest(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        $this->validate([
+            'requestedCountry' => ['required', 'string', 'size:2'],
+            'countryChangeReason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
+
+        try {
+            $kycService->requestCountryChange($creator, $this->requestedCountry, $this->countryChangeReason, auth()->id());
+            $this->showCountryChangeForm = false;
+            $this->requestedCountry = '';
+            $this->countryChangeReason = '';
+            session()->flash('country_status', 'Country-change and re-verification request submitted. Withdrawals are paused while an administrator reconciles your account.');
+        } catch (RuntimeException $e) {
+            $this->addError('requestedCountry', $e->getMessage());
+        }
+    }
+
+    public function startVerification(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        try {
+            $link = $kycService->createVerificationLink(
+                $creator,
+                route('creator.kyc', ['returned' => 1]),
+                route('creator.kyc', ['refresh' => 1]),
+                auth()->id()
+            );
+
+            $this->activeVerificationUrl = $link['url'];
+            session()->flash('kyc_status', 'Your secure Bachs verification link is ready. Open it to complete identity verification, then return here to check your status.');
+        } catch (RuntimeException $e) {
+            $this->addError('bachs', $e->getMessage());
+        }
+    }
+
+    public function refreshStatus(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        try {
+            $account = $kycService->syncAccountStatus($creator, null, auth()->id());
+            session()->flash('kyc_status', 'Verification status synced from Bachs: '.$account->statusLabel().'.');
+        } catch (RuntimeException $e) {
+            $this->addError('bachs', $e->getMessage());
+        }
+    }
+
+    public function openHostedPayoutSetup(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        try {
+            $link = $kycService->createPayoutDestinationLink(
+                $creator,
+                route('creator.kyc', ['returned' => 1, 'step' => 'payout']),
+                route('creator.kyc', ['step' => 'payout']),
+                auth()->id()
+            );
+
+            $this->activePayoutLinkUrl = $link['url'];
+            session()->flash('payout_status', 'Your Bachs payout destination setup link is ready. Open it to securely add your bank account.');
+        } catch (RuntimeException $e) {
+            $this->addError('payout', $e->getMessage());
+        }
+    }
+
+    public function addPayoutDestination(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        if (! $creator->isKycApproved()) {
+            $this->addError('payout', 'Complete and receive approval for identity verification before adding a payout destination.');
+            return;
+        }
+
+        $allowedCurrencies = Countries::allowedCurrencies($creator->countryCode());
+        if (empty($allowedCurrencies)) {
+            $this->addError('payout', 'Payout destinations are not currently supported for your selected country.');
+            return;
+        }
+
+        $validated = $this->validate([
+            'payoutCurrency' => ['required', Rule::in($allowedCurrencies)],
+            'destinationType' => ['required', Rule::in(['bank_account', 'mobile_money', 'wire'])],
+            'accountName' => ['required', 'string', 'max:150'],
+            'bankName' => ['required', 'string', 'max:120'],
+            'accountNumber' => ['required', 'string', 'min:4', 'max:40'],
+            'bankCode' => [$this->payoutCurrency === 'NGN' ? 'required' : 'nullable', 'string', 'max:30'],
+            'routingNumber' => ['nullable', 'string', 'max:30'],
+            'swiftCode' => ['nullable', 'string', 'max:30'],
+            'accountLabel' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        try {
+            $profile = $kycService->createPayoutDestination($creator, [
+                'currency' => $validated['payoutCurrency'],
+                'destination_type' => $validated['destinationType'],
+                'account_name' => $validated['accountName'],
+                'bank_name' => $validated['bankName'],
+                'account_number' => $validated['accountNumber'],
+                'bank_code' => $validated['bankCode'],
+                'routing_number' => $validated['routingNumber'],
+                'swift_code' => $validated['swiftCode'],
+                'label' => $validated['accountLabel'],
+            ], auth()->id());
+
+            // Clear sensitive inputs immediately after submission
+            $this->accountNumber = '';
+            $this->bankCode = '';
+            $this->routingNumber = '';
+            $this->swiftCode = '';
+            $this->accountLabel = '';
+
+            $message = $profile->is_usable
+                ? 'Payout destination verified and approved by Bachs. You can now use it for withdrawals.'
+                : 'Payout destination submitted to Bachs (status: '.strtoupper($profile->status).'). Withdrawals will unlock once Bachs approves it.';
+
+            session()->flash('payout_status', $message);
+        } catch (RuntimeException $e) {
+            $this->addError('payout', $e->getMessage());
+        }
+    }
+
+    public function refreshPayoutDestinations(BachsKycService $kycService): void
+    {
+        $creator = $this->creatorProfile();
+
+        try {
+            $count = $kycService->syncPayoutDestinations($creator);
+            session()->flash('payout_status', "Synced {$count} payout destination(s) from Bachs.");
+        } catch (RuntimeException $e) {
+            $this->addError('payout', $e->getMessage());
+        }
+    }
+
+    public function render()
+    {
+        $creator = $this->creatorProfile()->load('bachsAccount');
+        $bachsAccount = $creator->bachsAccount;
+        $selectedCode = $creator->selectedCountryCode();
+        $selectedCountryInfo = $selectedCode ? Countries::find($selectedCode) : null;
+        $isSupported = $selectedCode ? Countries::isBachsSupported($selectedCode) : false;
+        $kycApproved = $creator->isKycApproved();
+        $hasCountryMismatch = $creator->hasCountryMismatch();
+
+        $verificationStatus = $bachsAccount?->verification_status ?? CreatorBachsAccount::STATUS_NOT_STARTED;
+        if ($bachsAccount && $bachsAccount->onboarding_url && $bachsAccount->onboarding_url_expires_at?->isPast()
+            && $verificationStatus === CreatorBachsAccount::STATUS_WAITING_FOR_YOU) {
+            $verificationStatus = CreatorBachsAccount::STATUS_EXPIRED;
+        }
+
+        $payoutProfiles = $kycApproved
+            ? EducatorPayoutProfile::where('creator_id', $creator->id)->latest('id')->get()
+            : collect();
+
+        $allowedCurrencies = $selectedCode ? Countries::allowedCurrencies($selectedCode) : [];
+
+        return view('livewire.creator.kyc', [
+            'creator' => $creator,
+            'bachsAccount' => $bachsAccount,
+            'selectedCode' => $selectedCode,
+            'selectedCountryInfo' => $selectedCountryInfo,
+            'isSupported' => $isSupported,
+            'kycApproved' => $kycApproved,
+            'hasCountryMismatch' => $hasCountryMismatch,
+            'verificationStatus' => $verificationStatus,
+            'filteredCountries' => Countries::search($this->countrySearch),
+            'allCountries' => Countries::all(),
+            'payoutProfiles' => $payoutProfiles,
+            'allowedCurrencies' => $allowedCurrencies,
+        ])->layout('components.layouts.creator', ['title' => 'Identity Verification & Payouts']);
+    }
+}

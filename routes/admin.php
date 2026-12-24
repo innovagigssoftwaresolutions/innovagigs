@@ -47,6 +47,13 @@ Route::prefix('admin')->name('admin.')->middleware(['admin', 'verified'])->group
     Route::post('educator-applications/{application}/approve', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'approve'])->name('educator-applications.approve');
     Route::post('educator-applications/{application}/reject', [\App\Http\Controllers\Admin\EducatorApplicationController::class, 'reject'])->name('educator-applications.reject');
 
+    // KYC & payout destination review (primary admin only, enforced in controller/component)
+    Route::get('kyc', \App\Livewire\Admin\Kyc\Index::class)->name('kyc.index');
+    Route::get('kyc/{submission}/document/{type}', [\App\Http\Controllers\Admin\KycDocumentController::class, 'show'])
+        ->whereIn('type', ['id', 'supporting'])
+        ->name('kyc.document');
+    Route::get('withdrawals', \App\Livewire\Admin\Withdrawals\Index::class)->name('withdrawals.index');
+
     // Administrators
     Route::get('administrators', \App\Livewire\Admin\Administrators\Index::class)->name('administrators.index');
     Route::get('administrators/create', \App\Livewire\Admin\Administrators\Create::class)->name('administrators.create');
