@@ -24,7 +24,8 @@ class ReconcileWithdrawalsJob implements ShouldQueue
         // Sweep abandoned OTP requests so no legacy reservations linger.
         $withdrawals->expireStale(30);
 
-        Withdrawal::whereIn('status', [Withdrawal::SUBMITTING, Withdrawal::PROCESSING])
+        Withdrawal::with('payoutProfile:id,bachs_account_id')
+            ->whereIn('status', [Withdrawal::SUBMITTING, Withdrawal::PROCESSING])
             ->where(function ($query) {
                 $query->whereNull('last_reconciliation_at')
                     ->orWhere('last_reconciliation_at', '<=', now()->subMinutes(5));
@@ -34,12 +35,13 @@ class ReconcileWithdrawalsJob implements ShouldQueue
             ->each(function (Withdrawal $withdrawal) use ($bachs, $withdrawals) {
                 try {
                     $payout = null;
+                    $connectedAccountId = $withdrawal->payoutProfile?->bachs_account_id ?: null;
 
                     if ($withdrawal->gateway_payout_id) {
-                        $payout = $bachs->retrievePayout($withdrawal->gateway_payout_id);
+                        $payout = $bachs->retrievePayout($withdrawal->gateway_payout_id, $connectedAccountId);
                     } elseif ($withdrawal->gateway_reference) {
                         // Timeout recovery: look up by stable gateway_reference before ever releasing funds.
-                        $payout = $bachs->findPayoutByReference($withdrawal->gateway_reference);
+                        $payout = $bachs->findPayoutByReference($withdrawal->gateway_reference, $connectedAccountId);
                         if ($payout) {
                             $foundId = (string) ($payout['payout_id'] ?? $payout['id'] ?? '');
                             if ($foundId !== '') {

@@ -51,6 +51,10 @@ it('supports Nigerian, US, and UK educators while blocking unsupported countries
 
     // 2. UK educator (other Bachs-supported country): USD only
     ['user' => $ukUser, 'creator' => $ukCreator] = makeEducator('GB');
+    $ukCreator->update([
+        'kyc_verified_email' => $ukUser->email,
+        'kyc_email_verified_at' => now(),
+    ]);
     Http::fake([
         'https://sandbox-api.bachs.io/v1/accounts' => Http::response([
             'id' => 'acct_gb_001',
@@ -71,6 +75,23 @@ it('supports Nigerian, US, and UK educators while blocking unsupported countries
         ->assertSet('activeVerificationUrl', 'https://connect.bachs.io/onboarding/gb_001');
 
     expect($ukCreator->fresh()->bachsAccount->country)->toBe('GB');
+
+    // Verify non-NG Option A accounts request payouts (international) + platform_transfers
+    Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($ukUser) {
+        if ($request->url() !== 'https://sandbox-api.bachs.io/v1/accounts') {
+            return false;
+        }
+        $body = $request->data();
+
+        return ($body['contact_email'] ?? null) === $ukUser->email
+            && ($body['country'] ?? null) === 'GB'
+            && ($body['dashboard'] ?? null) === 'none'
+            && ($body['responsibilities']['losses']['collector'] ?? null) === 'platform'
+            && ($body['responsibilities']['fees']['collector'] ?? null) === 'platform'
+            && ($body['capabilities']['payouts']['requested'] ?? null) === true
+            && ($body['capabilities']['payouts']['international'] ?? null) === true
+            && ($body['capabilities']['platform_transfers']['requested'] ?? null) === true;
+    });
 
     // 3. Unsupported country (IN): explains limitation and blocks onboarding
     ['user' => $inUser] = makeEducator('IN');
@@ -349,4 +370,80 @@ it('enforces withdrawal UI gates, net amount preview, and timeout recovery recon
     $stuck->refresh();
     expect($stuck->gateway_payout_id)->toBe('po_recovered_01')
         ->and($stuck->status)->toBe(Withdrawal::SUCCESSFUL);
+});
+
+it('transfers funds to the educator connected account then triggers payout with X-Account-Id', function () {
+    ['creator' => $creator] = makeEducator('US');
+    $primaryAdmin = User::factory()->create([
+        'role' => 'admin',
+        'is_primary_admin' => true,
+        'email_verified_at' => now(),
+    ]);
+
+    CreatorBachsAccount::create([
+        'creator_id' => $creator->id,
+        'account_id' => 'acct_us_bridge_01',
+        'country' => 'US',
+        'environment' => 'sandbox',
+        'status' => 'active',
+        'requirements_collector' => 'platform',
+        'verification_status' => CreatorBachsAccount::STATUS_APPROVED,
+        'capabilities' => ['payouts' => ['status' => 'active'], 'platform_transfers' => ['status' => 'active']],
+        'verified_at' => now(),
+    ]);
+
+    $profile = EducatorPayoutProfile::create([
+        'creator_id' => $creator->id,
+        'bachs_account_id' => 'acct_us_bridge_01',
+        'currency' => 'USD',
+        'country' => 'US',
+        'gateway_destination_id' => 'pd_us_bridge_01',
+        'destination_type' => 'bank_account',
+        'status' => 'approved',
+        'is_usable' => true,
+    ]);
+
+    $withdrawal = Withdrawal::create([
+        'creator_id' => $creator->id,
+        'payout_profile_id' => $profile->id,
+        'internal_reference' => 'WDR-BRIDGE-01',
+        'gateway_reference' => 'WDR-GW-BRIDGE-01',
+        'currency' => 'USD',
+        'amount' => '150.00',
+        'fee' => '1.50',
+        'total_debited' => '151.50',
+        'status' => Withdrawal::APPROVED,
+        'requested_at' => now()->subMinutes(10),
+        'approved_at' => now()->subMinutes(5),
+    ]);
+
+    Http::fake([
+        'https://sandbox-api.bachs.io/v1/transfers' => Http::response([
+            'id' => 'tr_bridge_01',
+            'status' => 'paid',
+        ], 201),
+        'https://sandbox-api.bachs.io/v1/payouts' => Http::response([
+            'id' => 'po_bridge_01',
+            'status' => 'processing',
+        ], 201),
+    ]);
+
+    app(WithdrawalService::class)->process($withdrawal, app(BachsService::class), $primaryAdmin->id);
+
+    expect($withdrawal->fresh()->status)->toBe(Withdrawal::PROCESSING)
+        ->and($withdrawal->fresh()->gateway_payout_id)->toBe('po_bridge_01');
+
+    Http::assertSent(function (\Illuminate\Http\Client\Request $request) {
+        return $request->url() === 'https://sandbox-api.bachs.io/v1/transfers'
+            && ($request->data()['destination'] ?? null) === 'acct_us_bridge_01'
+            && ($request->data()['amount'] ?? null) === '150.00'
+            && ($request->data()['currency'] ?? null) === 'USD';
+    });
+
+    Http::assertSent(function (\Illuminate\Http\Client\Request $request) {
+        return $request->url() === 'https://sandbox-api.bachs.io/v1/payouts'
+            && $request->header('X-Account-Id') === ['acct_us_bridge_01']
+            && ($request->data()['destination'] ?? null) === 'pd_us_bridge_01'
+            && ($request->data()['amount'] ?? null) === '150.00';
+    });
 });

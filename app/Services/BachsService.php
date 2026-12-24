@@ -141,6 +141,10 @@ class BachsService
 
         if (! $response->successful()) {
             $this->logFailure('connected_accounts.create', $response);
+            $errorCode = $this->safeProviderToken($response->json('error_code'));
+            if ($errorCode === 'email_not_persons_own') {
+                throw new RuntimeException('Bachs requires your own personal email address (not a Crescias company or team email) to create a connected account.');
+            }
             throw new RuntimeException('Bachs could not create the connected account.');
         }
 
@@ -335,9 +339,14 @@ class BachsService
         return $result;
     }
 
-    public function findPayoutByReference(string $reference): ?array
+    public function findPayoutByReference(string $reference, ?string $connectedAccountId = null): ?array
     {
-        $response = $this->client()->get(
+        $headers = [];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->get(
             rtrim(config('bachs.base_url'), '/').'/v1/payouts',
             ['reference' => $reference]
         );
@@ -366,12 +375,70 @@ class BachsService
         return null;
     }
 
-    public function createPayout(array $payload, string $idempotencyKey)
+    public function resolveBankAccount(string $accountNumber, string $bankCode): array
     {
         $response = $this->client([
             'Content-Type' => 'application/json',
+        ])->post(rtrim(config('bachs.base_url'), '/').'/v1/misc/bank-accounts/resolve', [
+            'account_number' => $accountNumber,
+            'bank_code' => $bankCode,
+        ]);
+
+        if (! $response->successful()) {
+            $this->logFailure('bank_accounts.resolve', $response);
+            throw new RuntimeException('Could not verify the bank account details with Bachs.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid bank account resolution response.');
+        }
+
+        return $result;
+    }
+
+    public function createTransfer(array $payload, string $idempotencyKey, ?string $connectedAccountId = null): array
+    {
+        $headers = [
+            'Content-Type' => 'application/json',
             'Idempotency-Key' => $idempotencyKey,
-        ])->post(rtrim(config('bachs.base_url'), '/').'/v1/payouts', $payload);
+        ];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/transfers',
+            $payload
+        );
+
+        if (! $response->successful()) {
+            $this->logFailure('transfers.create', $response);
+            throw new RuntimeException('Bachs could not transfer funds to the educator connected account.');
+        }
+
+        $result = $response->json();
+        if (! is_array($result)) {
+            throw new RuntimeException('Bachs returned an invalid transfer response.');
+        }
+
+        return $result;
+    }
+
+    public function createPayout(array $payload, string $idempotencyKey, ?string $connectedAccountId = null)
+    {
+        $headers = [
+            'Content-Type' => 'application/json',
+            'Idempotency-Key' => $idempotencyKey,
+        ];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->post(
+            rtrim(config('bachs.base_url'), '/').'/v1/payouts',
+            $payload
+        );
 
         if (! $response->successful()) {
             $this->logFailure('payouts.create', $response);
@@ -386,9 +453,14 @@ class BachsService
         return $result;
     }
 
-    public function retrievePayout(string $payoutId)
+    public function retrievePayout(string $payoutId, ?string $connectedAccountId = null)
     {
-        $response = $this->client()->get(
+        $headers = [];
+        if ($connectedAccountId !== null && $connectedAccountId !== '') {
+            $headers['X-Account-Id'] = $connectedAccountId;
+        }
+
+        $response = $this->client($headers)->get(
             rtrim(config('bachs.base_url'), '/').'/v1/payouts/'.rawurlencode($payoutId)
         );
 

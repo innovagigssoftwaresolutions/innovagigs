@@ -13,6 +13,8 @@ class creators extends Model
         'user_id',
         'name',
         'email',
+        'kyc_verified_email',
+        'kyc_email_verified_at',
         'country',
         'country_verified_at',
         'country_reconciliation_required',
@@ -28,6 +30,7 @@ class creators extends Model
 
     protected $casts = [
         'meta' => 'array',
+        'kyc_email_verified_at' => 'datetime',
         'country_verified_at' => 'datetime',
         'country_reconciliation_required' => 'boolean',
         'country_change_requested_at' => 'datetime',
@@ -56,6 +59,29 @@ class creators extends Model
     public function payoutProfiles()
     {
         return $this->hasMany(EducatorPayoutProfile::class, 'creator_id');
+    }
+
+    public function personalEmail(): string
+    {
+        $userEmail = $this->relationLoaded('user')
+            ? $this->user?->email
+            : $this->user()->value('email');
+
+        return trim((string) ($userEmail ?: $this->email));
+    }
+
+    /**
+     * True only when the educator has completed server-side KYC OTP
+     * confirmation for their current registered personal email address.
+     */
+    public function hasConfirmedKycEmail(): bool
+    {
+        $current = strtolower($this->personalEmail());
+        $verified = strtolower(trim((string) $this->kyc_verified_email));
+
+        return $this->kyc_email_verified_at !== null
+            && $current !== ''
+            && $verified === $current;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Livewire\Creator;
 use App\Models\CreatorBachsAccount;
 use App\Models\EducatorPayoutProfile;
 use App\Services\BachsKycService;
+use App\Services\KycEmailVerificationService;
 use App\Support\Countries;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -14,20 +15,24 @@ class Kyc extends Component
 {
     use ResolvesCreator;
 
-    // Step 1: Authoritative country selection
-    public string $countrySearch = '';
+    // Step 1: Authoritative country selection (clean dropdown, never preselected)
     public string $selectedCountry = '';
+    public bool $editingCountry = false;
+
+    // Step 2: Personal email OTP confirmation
+    public string $emailOtpCode = '';
+    public bool $emailOtpSent = false;
 
     // Controlled post-KYC country change request
     public bool $showCountryChangeForm = false;
     public string $requestedCountry = '';
     public string $countryChangeReason = '';
 
-    // Step 2: Hosted verification link state
+    // Step 3: Hosted verification link state
     public ?string $activeVerificationUrl = null;
     public ?string $activePayoutLinkUrl = null;
 
-    // Step 4: Payout destination form (only active after KYC approval)
+    // Step 5: Payout destination form (only active after Bachs KYC approval)
     public string $payoutCurrency = 'USD';
     public string $destinationType = 'bank_account';
     public string $accountName = '';
@@ -46,7 +51,6 @@ class Kyc extends Component
         $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
 
         // If returning from a Bachs hosted link, NEVER assume approval from the redirect alone.
-        // Instead, query Bachs for authoritative verification/destination status.
         if (request()->boolean('returned') && $creator->bachsAccount) {
             try {
                 $kycService->syncAccountStatus($creator, null, auth()->id());
@@ -67,16 +71,56 @@ class Kyc extends Component
         $this->validate([
             'selectedCountry' => ['required', 'string', 'size:2'],
         ], [
-            'selectedCountry.required' => 'Please select your country from the list.',
+            'selectedCountry.required' => 'Please select your country before continuing.',
         ]);
 
         try {
             $creator = $kycService->selectCountry($creator, $this->selectedCountry, auth()->id());
             $this->selectedCountry = $creator->selectedCountryCode() ?? '';
+            $this->editingCountry = false;
             $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
             session()->flash('country_status', 'Country saved: '.Countries::name($this->selectedCountry).' ('.$this->selectedCountry.').');
         } catch (RuntimeException $e) {
             $this->addError('selectedCountry', $e->getMessage());
+        }
+    }
+
+    public function sendEmailOtp(KycEmailVerificationService $emailVerification): void
+    {
+        $creator = $this->creatorProfile();
+
+        if (! $creator->selectedCountryCode()) {
+            $this->addError('emailOtp', 'Please select and save your country in Step 1 first.');
+            return;
+        }
+
+        try {
+            $emailVerification->sendOtp($creator);
+            $this->emailOtpSent = true;
+            session()->flash('email_otp_status', 'A 6-digit verification code has been sent to your registered email address. It expires in '.KycEmailVerificationService::OTP_TTL_MINUTES.' minutes.');
+        } catch (RuntimeException $e) {
+            $this->addError('emailOtp', $e->getMessage());
+        }
+    }
+
+    public function verifyEmailOtp(KycEmailVerificationService $emailVerification): void
+    {
+        $creator = $this->creatorProfile();
+
+        $this->validate([
+            'emailOtpCode' => ['required', 'regex:/^\d{6}$/'],
+        ], [
+            'emailOtpCode.required' => 'Enter the 6-digit verification code sent to your email.',
+            'emailOtpCode.regex' => 'Enter a valid 6-digit verification code.',
+        ]);
+
+        try {
+            $emailVerification->verifyOtp($creator, $this->emailOtpCode, auth()->id());
+            $this->emailOtpCode = '';
+            $this->emailOtpSent = false;
+            session()->flash('email_otp_status', 'Your personal email address has been confirmed. You can now continue to Bachs identity verification.');
+        } catch (RuntimeException $e) {
+            $this->addError('emailOtpCode', $e->getMessage());
         }
     }
 
@@ -190,7 +234,6 @@ class Kyc extends Component
                 'label' => $validated['accountLabel'],
             ], auth()->id());
 
-            // Clear sensitive inputs immediately after submission
             $this->accountNumber = '';
             $this->bankCode = '';
             $this->routingNumber = '';
@@ -221,12 +264,13 @@ class Kyc extends Component
 
     public function render()
     {
-        $creator = $this->creatorProfile()->load('bachsAccount');
+        $creator = $this->creatorProfile()->load(['bachsAccount', 'user']);
         $bachsAccount = $creator->bachsAccount;
         $selectedCode = $creator->selectedCountryCode();
         $selectedCountryInfo = $selectedCode ? Countries::find($selectedCode) : null;
         $isSupported = $selectedCode ? Countries::isBachsSupported($selectedCode) : false;
         $kycApproved = $creator->isKycApproved();
+        $emailConfirmed = $creator->hasConfirmedKycEmail() || $kycApproved;
         $hasCountryMismatch = $creator->hasCountryMismatch();
 
         $verificationStatus = $bachsAccount?->verification_status ?? CreatorBachsAccount::STATUS_NOT_STARTED;
@@ -243,6 +287,8 @@ class Kyc extends Component
 
         return view('livewire.creator.kyc', [
             'creator' => $creator,
+            'personalEmail' => $creator->personalEmail(),
+            'emailConfirmed' => $emailConfirmed,
             'bachsAccount' => $bachsAccount,
             'selectedCode' => $selectedCode,
             'selectedCountryInfo' => $selectedCountryInfo,
@@ -250,10 +296,10 @@ class Kyc extends Component
             'kycApproved' => $kycApproved,
             'hasCountryMismatch' => $hasCountryMismatch,
             'verificationStatus' => $verificationStatus,
-            'filteredCountries' => Countries::search($this->countrySearch),
             'allCountries' => Countries::all(),
             'payoutProfiles' => $payoutProfiles,
             'allowedCurrencies' => $allowedCurrencies,
+            'coolingHours' => \App\Support\FinancialSettings::destinationCoolingHours(),
         ])->layout('components.layouts.creator', ['title' => 'Identity Verification & Payouts']);
     }
 }

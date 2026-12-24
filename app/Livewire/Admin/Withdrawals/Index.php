@@ -74,6 +74,19 @@ class Index extends Component
         }
     }
 
+    public function clawbackTransfer(int $withdrawalId, WithdrawalService $service, BachsService $bachs): void
+    {
+        $admin = $this->authorizePrimaryAdmin();
+        $withdrawal = Withdrawal::findOrFail($withdrawalId);
+
+        try {
+            $clawbackId = $service->clawbackTransfer($withdrawal, $bachs, $admin->id);
+            session()->flash('status', "Clawed back transfer for {$withdrawal->internal_reference} (Bachs transfer {$clawbackId}).");
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Transfer clawback failed: '.$e->getMessage());
+        }
+    }
+
     private function authorizePrimaryAdmin()
     {
         $user = auth()->user();

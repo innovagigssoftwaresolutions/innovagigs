@@ -42,11 +42,17 @@ class Withdrawals extends Component
     {
         $creator = $this->creatorProfile();
         $allowedCurrencies = $creator->isNigerian() ? ['NGN', 'USD'] : ['USD'];
+        $min = (float) \App\Support\FinancialSettings::minWithdrawal($this->currency);
+        $max = \App\Support\FinancialSettings::maxWithdrawal($this->currency);
+        $amountRules = ['required', 'numeric', 'min:'.$min];
+        if ($max !== null) {
+            $amountRules[] = 'max:'.(float) $max;
+        }
 
         $this->validate([
             'currency' => ['required', 'in:'.implode(',', $allowedCurrencies)],
             'payoutProfileId' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:100'],
+            'amount' => $amountRules,
         ]);
 
         $this->confirmingWithdrawal = true;
@@ -61,11 +67,17 @@ class Withdrawals extends Component
     {
         $creator = $this->creatorProfile();
         $allowedCurrencies = $creator->isNigerian() ? ['NGN', 'USD'] : ['USD'];
+        $min = (float) \App\Support\FinancialSettings::minWithdrawal($this->currency);
+        $max = \App\Support\FinancialSettings::maxWithdrawal($this->currency);
+        $amountRules = ['required', 'numeric', 'min:'.$min];
+        if ($max !== null) {
+            $amountRules[] = 'max:'.(float) $max;
+        }
 
         $this->validate([
             'currency' => ['required', 'in:'.implode(',', $allowedCurrencies)],
             'payoutProfileId' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:100'],
+            'amount' => $amountRules,
         ]);
 
         try {
@@ -198,6 +210,8 @@ class Withdrawals extends Component
             'hasAnyUsableDestination' => $allUsableProfiles->isNotEmpty(),
             'usableProfiles' => $usableProfiles,
             'withdrawals' => $withdrawals,
+            'minWithdrawal' => \App\Support\FinancialSettings::minWithdrawal($this->currency),
+            'maxWithdrawal' => \App\Support\FinancialSettings::maxWithdrawal($this->currency),
             'previewFee' => $previewFee,
             'previewNet' => $previewNet,
             'previewTotal' => $previewTotal,
