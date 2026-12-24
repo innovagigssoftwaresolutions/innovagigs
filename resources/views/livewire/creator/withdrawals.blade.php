@@ -56,16 +56,19 @@
         </div>
     @else
         {{-- Request Form --}}
-        <section class="ig-card p-5" aria-label="Request withdrawal">
-            <h2 class="ig-h2 text-[16px]">Request a withdrawal</h2>
-            <p class="ig-meta mt-1 text-[12.5px]">Funds are only reserved after you confirm the one-time verification code sent to your email.</p>
+        <section class="ig-card p-5 sm:p-6 space-y-4" aria-label="Request withdrawal">
+            @php $sym = $currency === 'USD' ? '$' : '₦'; @endphp
+            <div>
+                <h2 class="ig-h2 text-[17px]">Request a withdrawal</h2>
+                <p class="ig-meta mt-1 text-[12.5px]">Funds are only reserved after you confirm the one-time verification code sent to your email.</p>
+            </div>
 
-            @error('request') <p class="mt-2 text-[13px]" style="color: #dc2626;" role="alert">{{ $message }}</p> @enderror
+            @error('request') <p class="text-[13px]" style="color: #dc2626;" role="alert">{{ $message }}</p> @enderror
 
-            <form wire:submit="{{ $confirmingWithdrawal ? 'requestWithdrawal' : 'prepareConfirmation' }}" class="mt-4 grid gap-4 sm:grid-cols-3">
+            <form wire:submit="{{ $confirmingWithdrawal ? 'requestWithdrawal' : 'prepareConfirmation' }}" class="grid gap-4 sm:grid-cols-3">
                 <div>
-                    <label for="pp-wd-currency" class="block text-[13px] font-bold mb-1">Currency</label>
-                    <select id="pp-wd-currency" wire:model.live="currency" class="w-full rounded-xl border px-3.5 py-2 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                    <label for="pp-wd-currency" class="block text-[13px] font-bold mb-1.5">Currency</label>
+                    <select id="pp-wd-currency" wire:model.live="currency" class="w-full rounded-xl border px-3.5 py-2.5 text-[14px] bg-white" style="border-color: var(--ig-line);">
                         @foreach ($allowedCurrencies as $curr)
                             <option value="{{ $curr }}">{{ $curr }}</option>
                         @endforeach
@@ -73,12 +76,12 @@
                 </div>
 
                 <div>
-                    <label for="wd-dest" class="block text-[13px] font-bold mb-1">Approved payout destination</label>
-                    <select id="wd-dest" wire:model="payoutProfileId" class="w-full rounded-xl border px-3.5 py-2 text-[14px] bg-white" style="border-color: var(--ig-line);">
-                        <option value="">Select destination…</option>
+                    <label for="wd-dest" class="block text-[13px] font-bold mb-1.5">Approved bank account</label>
+                    <select id="wd-dest" wire:model="payoutProfileId" class="w-full rounded-xl border px-3.5 py-2.5 text-[14px] bg-white" style="border-color: var(--ig-line);">
+                        <option value="">Select bank account…</option>
                         @foreach ($usableProfiles as $pp)
                             <option value="{{ $pp->id }}">
-                                {{ $pp->destination_metadata['label'] ?? $pp->destination_metadata['bank_name'] ?? $pp->gateway_destination_id }}
+                                {{ $pp->destination_metadata['bank_name'] ?? $pp->destination_metadata['label'] ?? 'Bank account' }}
                                 @if (! empty($pp->destination_metadata['last4'])) (••••{{ $pp->destination_metadata['last4'] }}) @endif
                                 · {{ $pp->currency }}
                             </option>
@@ -88,24 +91,64 @@
                 </div>
 
                 <div>
-                    <label for="wd-amount" class="block text-[13px] font-bold mb-1">Amount to receive ({{ $currency }})</label>
-                    <input id="wd-amount" type="number" step="0.01" min="{{ (float) $minWithdrawal }}" @if($maxWithdrawal) max="{{ (float) $maxWithdrawal }}" @endif wire:model.live="amount" placeholder="{{ $minWithdrawal }}"
-                        class="w-full rounded-xl border px-3.5 py-2 text-[14px]" style="border-color: var(--ig-line);">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="wd-amount" class="block text-[13px] font-bold">Amount to receive ({{ $currency }})</label>
+                        @if ($hasWithdrawableFunds)
+                            <button type="button" wire:click="useMaxAmount" class="text-[11.5px] font-bold hover:underline" style="color: var(--ig-learn);">
+                                Max: {{ $sym }}{{ number_format((float) $maxWithdrawableAfterFee, 2) }}
+                            </button>
+                        @endif
+                    </div>
+                    <input id="wd-amount" type="number" step="0.01" min="{{ (float) $minWithdrawal }}" @if($maxWithdrawal) max="{{ (float) $maxWithdrawal }}" @endif
+                        wire:model.live="amount" placeholder="{{ $minWithdrawal }}" @disabled(! $hasWithdrawableFunds)
+                        class="w-full rounded-xl border px-3.5 py-2.5 text-[14px]" style="border-color: var(--ig-line); background: {{ $hasWithdrawableFunds ? '#fff' : '#f8fafc' }};">
                     @error('amount') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                 </div>
 
-                @if ($previewFee !== null && $previewNet !== null)
-                    @php $sym = $currency === 'USD' ? '$' : '₦'; @endphp
-                    <div class="sm:col-span-3 rounded-xl border p-3.5 text-[13px] grid sm:grid-cols-3 gap-2" style="border-color: var(--ig-line); background: #f8fafc;">
-                        <div><span class="ig-meta block text-[11.5px]">Net amount you will receive</span><strong style="color: #15803d;">{{ $sym }}{{ number_format((float) $previewNet, 2) }}</strong></div>
-                        <div><span class="ig-meta block text-[11.5px]">Applicable fee</span><strong>{{ $sym }}{{ number_format((float) $previewFee, 2) }}</strong></div>
-                        <div><span class="ig-meta block text-[11.5px]">Total debited from wallet</span><strong>{{ $sym }}{{ number_format((float) $previewTotal, 2) }}</strong></div>
+                {{-- No available funds warning --}}
+                @if (! $hasWithdrawableFunds)
+                    <div class="sm:col-span-3 rounded-xl border px-5 py-4 text-[13px]" role="alert" style="border-color: #fde68a; background: #fffbeb; color: #92400e;">
+                        <p class="font-bold">Insufficient available balance to withdraw</p>
+                        <p class="mt-1">
+                            Your {{ $currency }} available balance is <strong>{{ $sym }}{{ number_format((float) $selectedAvailable, 2) }}</strong>.
+                            You need at least <strong>{{ $sym }}{{ number_format((float) $minWithdrawal, 2) }}</strong> plus the payout fee before you can request a withdrawal.
+                        </p>
+                    </div>
+                @elseif ($previewFee !== null && $previewNet !== null)
+                    {{-- Well-padded, styled summary breakdown --}}
+                    <div class="sm:col-span-3 rounded-2xl border p-5 space-y-4" style="border-color: {{ $insufficientForInput ? '#fecaca' : '#dbeafe' }}; background: {{ $insufficientForInput ? '#fef2f2' : '#f8fafc' }};">
+                        <div class="grid sm:grid-cols-3 gap-4">
+                            <div class="rounded-xl border bg-white px-4 py-3.5" style="border-color: var(--ig-line);">
+                                <span class="ig-meta block text-[12px] font-semibold">Net amount you will receive</span>
+                                <p class="text-[20px] font-extrabold tabular-nums mt-1" style="color: #15803d;">{{ $sym }}{{ number_format((float) $previewNet, 2) }}</p>
+                            </div>
+                            <div class="rounded-xl border bg-white px-4 py-3.5" style="border-color: var(--ig-line);">
+                                <span class="ig-meta block text-[12px] font-semibold">Applicable fee</span>
+                                <p class="text-[20px] font-extrabold tabular-nums mt-1" style="color: var(--ig-ink);">{{ $sym }}{{ number_format((float) $previewFee, 2) }}</p>
+                            </div>
+                            <div class="rounded-xl border bg-white px-4 py-3.5" style="border-color: var(--ig-line);">
+                                <span class="ig-meta block text-[12px] font-semibold">Total debited from wallet</span>
+                                <p class="text-[20px] font-extrabold tabular-nums mt-1" style="color: {{ $insufficientForInput ? '#dc2626' : 'var(--ig-ink)' }};">{{ $sym }}{{ number_format((float) $previewTotal, 2) }}</p>
+                            </div>
+                        </div>
+
+                        @if ($insufficientForInput)
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 text-[13px]" role="alert" style="color: #991b1b;">
+                                <p>
+                                    <strong>Insufficient funds:</strong> Your available balance ({{ $sym }}{{ number_format((float) $selectedAvailable, 2) }}) cannot cover {{ $sym }}{{ number_format((float) $previewNet, 2) }} plus the {{ $sym }}{{ number_format((float) $previewFee, 2) }} fee.
+                                    The maximum you can withdraw after fees is <strong>{{ $sym }}{{ number_format((float) $maxWithdrawableAfterFee, 2) }}</strong>.
+                                </p>
+                                <button type="button" wire:click="useMaxAmount" class="ig-btn ig-btn-ghost shrink-0" style="min-height: 36px; font-size: 12.5px; background: #fff; border-color: #fca5a5; color: #991b1b;">
+                                    Use {{ $sym }}{{ number_format((float) $maxWithdrawableAfterFee, 2) }}
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 @endif
 
                 <div class="sm:col-span-3">
-                    @if ($confirmingWithdrawal)
-                        <div class="rounded-xl border p-4 space-y-3" style="border-color: #bfdbfe; background: #eff6ff;">
+                    @if ($confirmingWithdrawal && $hasWithdrawableFunds && ! $insufficientForInput)
+                        <div class="rounded-xl border px-5 py-4 space-y-3" style="border-color: #bfdbfe; background: #eff6ff;">
                             <p class="text-[13.5px] font-bold" style="color: #1e40af;">Confirm withdrawal details</p>
                             <p class="text-[12.5px]" style="color: #1e3a8a;">
                                 Please verify the destination, net amount, and fee above. Clicking confirm will send a 6-digit OTP to your registered email address.
@@ -115,11 +158,14 @@
                                     <span wire:loading.remove wire:target="requestWithdrawal">Confirm &amp; send OTP</span>
                                     <span wire:loading wire:target="requestWithdrawal">Sending…</span>
                                 </button>
-                                <button type="button" wire:click="cancelConfirmation" class="ig-btn ig-btn-ghost">Go back</button>
+                                <button type="button" wire:click="cancelConfirmation" class="ig-btn ig-btn-ghost" style="background: #fff;">Go back</button>
                             </div>
                         </div>
                     @else
-                        <button type="submit" wire:loading.attr="disabled" class="ig-btn ig-btn-primary">
+                        <button type="submit" wire:loading.attr="disabled"
+                            @disabled(! $hasWithdrawableFunds || $insufficientForInput)
+                            class="ig-btn ig-btn-primary"
+                            style="{{ (! $hasWithdrawableFunds || $insufficientForInput) ? 'opacity: 0.5; cursor: not-allowed;' : '' }}">
                             Review &amp; request withdrawal
                         </button>
                     @endif

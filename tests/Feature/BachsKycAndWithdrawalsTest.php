@@ -447,3 +447,51 @@ it('transfers funds to the educator connected account then triggers payout with 
             && ($request->data()['amount'] ?? null) === '150.00';
     });
 });
+
+it('warns immediately when balance is empty or cannot cover payout fees and calculates max withdrawable after fees', function () {
+    expect(WithdrawalService::maxWithdrawableAmount('NGN', '10000.00'))->toBe('9950.00')
+        ->and(WithdrawalService::maxWithdrawableAmount('NGN', '40.00'))->toBe('0.00')
+        ->and(WithdrawalService::maxWithdrawableAmount('USD', '200.00'))->toBe('198.01')
+        ->and(WithdrawalService::maxWithdrawableAmount('USD', '2000.00'))->toBe('1985.00');
+
+    ['user' => $user, 'creator' => $creator] = makeEducator('NG');
+    CreatorBachsAccount::create([
+        'creator_id' => $creator->id,
+        'account_id' => 'acct_bal_01',
+        'country' => 'NG',
+        'environment' => 'sandbox',
+        'status' => 'active',
+        'verification_status' => CreatorBachsAccount::STATUS_APPROVED,
+        'capabilities' => ['payouts' => ['status' => 'active']],
+        'verified_at' => now(),
+    ]);
+    $profile = EducatorPayoutProfile::create([
+        'creator_id' => $creator->id,
+        'bachs_account_id' => 'acct_bal_01',
+        'currency' => 'NGN',
+        'country' => 'NG',
+        'gateway_destination_id' => 'pd_bal_01',
+        'destination_type' => 'bank_account',
+        'status' => 'approved',
+        'is_usable' => true,
+    ]);
+
+    // 0 balance warns immediately
+    $wallet = Wallet::create(['creator_id' => $creator->id, 'currency' => 'NGN', 'available_amount' => '0.00', 'pending_amount' => '0.00']);
+    Livewire::actingAs($user)
+        ->test(CreatorWithdrawals::class)
+        ->assertSee('Insufficient available balance to withdraw');
+
+    // ₦10,000 balance typing ₦10,000 warns about ₦50 fee and offers ₦9,950 max
+    $wallet->update(['available_amount' => '10000.00']);
+    Livewire::actingAs($user)
+        ->test(CreatorWithdrawals::class)
+        ->set('payoutProfileId', $profile->id)
+        ->set('amount', '10000')
+        ->assertSee('Insufficient funds')
+        ->assertSee('9,950.00')
+        ->call('prepareConfirmation')
+        ->assertHasErrors(['amount'])
+        ->call('useMaxAmount')
+        ->assertSet('amount', '9950.00');
+});

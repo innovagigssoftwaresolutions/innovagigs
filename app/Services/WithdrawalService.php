@@ -58,6 +58,48 @@ class WithdrawalService
     }
 
     /**
+     * Maximum net amount an educator can withdraw from an available balance
+     * after accounting for the exact payout fee (and configured max limit).
+     */
+    public static function maxWithdrawableAmount(string $currency, string $availableBalance): string
+    {
+        $currency = strtoupper($currency);
+        $available = bcadd($availableBalance, '0', 2);
+
+        if (bccomp($available, '0.00', 2) <= 0) {
+            return '0.00';
+        }
+
+        if ($currency === 'NGN') {
+            $max = bcsub($available, self::NGN_FEE, 2);
+            $result = bccomp($max, '0.00', 2) > 0 ? $max : '0.00';
+        } else {
+            // USD: 1% fee (min $1.00, max $15.00)
+            if (bccomp($available, self::USD_MIN_FEE, 2) <= 0) {
+                $result = '0.00';
+            } elseif (bccomp(bcsub($available, self::USD_MAX_FEE, 2), '1500.00', 2) >= 0) {
+                $result = bcsub($available, self::USD_MAX_FEE, 2);
+            } elseif (bccomp($available, '101.00', 2) <= 0) {
+                $result = bcsub($available, self::USD_MIN_FEE, 2);
+            } else {
+                $candidate = bcdiv($available, '1.01', 2);
+                while (bccomp($candidate, '0.00', 2) > 0
+                    && bccomp(bcadd($candidate, self::calculateFee('USD', $candidate), 2), $available, 2) > 0) {
+                    $candidate = bcsub($candidate, '0.01', 2);
+                }
+                $result = $candidate;
+            }
+        }
+
+        $configuredMax = \App\Support\FinancialSettings::maxWithdrawal($currency);
+        if ($configuredMax !== null && bccomp($result, $configuredMax, 2) > 0) {
+            return $configuredMax;
+        }
+
+        return $result;
+    }
+
+    /**
      * Step 1: validate eligibility and create an AWAITING_OTP request.
      * Funds are NOT reserved here — reservation happens atomically only
      * after successful OTP verification (so abandoned requests never lock funds).

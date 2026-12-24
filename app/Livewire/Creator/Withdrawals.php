@@ -38,6 +38,21 @@ class Withdrawals extends Component
         $this->syncDefaultPayoutProfile($creator->id);
     }
 
+    public function useMaxAmount(): void
+    {
+        $creator = $this->creatorProfile();
+        $wallet = Wallet::where('creator_id', $creator->id)
+            ->where('currency', $this->currency)
+            ->first();
+        $available = (string) ($wallet?->available_amount ?? '0.00');
+        $max = WithdrawalService::maxWithdrawableAmount($this->currency, $available);
+
+        if (bccomp($max, '0.00', 2) > 0) {
+            $this->amount = $max;
+            $this->confirmingWithdrawal = false;
+        }
+    }
+
     public function prepareConfirmation(): void
     {
         $creator = $this->creatorProfile();
@@ -54,6 +69,20 @@ class Withdrawals extends Component
             'payoutProfileId' => ['required', 'integer'],
             'amount' => $amountRules,
         ]);
+
+        $wallet = Wallet::where('creator_id', $creator->id)
+            ->where('currency', $this->currency)
+            ->first();
+        $available = (string) ($wallet?->available_amount ?? '0.00');
+        $fee = WithdrawalService::calculateFee($this->currency, (string) $this->amount);
+        $total = bcadd(bcadd((string) $this->amount, '0', 2), $fee, 2);
+
+        if (bccomp($available, $total, 2) < 0) {
+            $maxAfterFee = WithdrawalService::maxWithdrawableAmount($this->currency, $available);
+            $sym = $this->currency === 'USD' ? '$' : '₦';
+            $this->addError('amount', "Insufficient funds to cover this amount plus the {$sym}{$fee} fee. Maximum you can withdraw after fees is {$sym}{$maxAfterFee}.");
+            return;
+        }
 
         $this->confirmingWithdrawal = true;
     }
@@ -190,6 +219,14 @@ class Withdrawals extends Component
             ->take(30)
             ->get();
 
+        $minWithdrawal = \App\Support\FinancialSettings::minWithdrawal($this->currency);
+        $maxWithdrawal = \App\Support\FinancialSettings::maxWithdrawal($this->currency);
+
+        $selectedWallet = $wallets->firstWhere('currency', $this->currency);
+        $selectedAvailable = (string) ($selectedWallet?->available_amount ?? '0.00');
+        $maxWithdrawableAfterFee = WithdrawalService::maxWithdrawableAmount($this->currency, $selectedAvailable);
+        $hasWithdrawableFunds = bccomp($maxWithdrawableAfterFee, $minWithdrawal, 2) >= 0;
+
         $previewFee = is_numeric($this->amount) && (float) $this->amount > 0
             ? WithdrawalService::calculateFee($this->currency, (string) $this->amount)
             : null;
@@ -199,6 +236,7 @@ class Withdrawals extends Component
         $previewTotal = $previewFee !== null && $previewNet !== null
             ? bcadd($previewNet, $previewFee, 2)
             : null;
+        $insufficientForInput = $previewTotal !== null && bccomp($selectedAvailable, $previewTotal, 2) < 0;
 
         return view('livewire.creator.withdrawals', [
             'creator' => $creator,
@@ -210,8 +248,12 @@ class Withdrawals extends Component
             'hasAnyUsableDestination' => $allUsableProfiles->isNotEmpty(),
             'usableProfiles' => $usableProfiles,
             'withdrawals' => $withdrawals,
-            'minWithdrawal' => \App\Support\FinancialSettings::minWithdrawal($this->currency),
-            'maxWithdrawal' => \App\Support\FinancialSettings::maxWithdrawal($this->currency),
+            'minWithdrawal' => $minWithdrawal,
+            'maxWithdrawal' => $maxWithdrawal,
+            'selectedAvailable' => $selectedAvailable,
+            'maxWithdrawableAfterFee' => $maxWithdrawableAfterFee,
+            'hasWithdrawableFunds' => $hasWithdrawableFunds,
+            'insufficientForInput' => $insufficientForInput,
             'previewFee' => $previewFee,
             'previewNet' => $previewNet,
             'previewTotal' => $previewTotal,

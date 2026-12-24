@@ -143,7 +143,7 @@ class BachsService
             $this->logFailure('connected_accounts.create', $response);
             $errorCode = $this->safeProviderToken($response->json('error_code'));
             if ($errorCode === 'email_not_persons_own') {
-                throw new RuntimeException('Bachs requires your own personal email address (not a Crescias company or team email) to create a connected account.');
+                throw new RuntimeException('Our payment partner requires a personal email address (not a Crescias company or team email). Please update your email in Profile settings to a personal email and try again.');
             }
             throw new RuntimeException('Bachs could not create the connected account.');
         }
