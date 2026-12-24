@@ -111,7 +111,7 @@
                         <p class="font-bold">Insufficient available balance to withdraw</p>
                         <p class="mt-1">
                             Your {{ $currency }} available balance is <strong>{{ $sym }}{{ number_format((float) $selectedAvailable, 2) }}</strong>.
-                            You need at least <strong>{{ $sym }}{{ number_format((float) $minWithdrawal, 2) }}</strong> plus the payout fee before you can request a withdrawal.
+                            You need at least <strong>{{ $sym }}{{ number_format((float) $minWithdrawal, 2) }}</strong> before you can request a withdrawal.
                         </p>
                     </div>
                 @elseif ($previewFee !== null && $previewNet !== null)
