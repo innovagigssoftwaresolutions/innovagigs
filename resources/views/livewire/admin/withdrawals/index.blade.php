@@ -75,6 +75,16 @@
                     <p class="text-[12.5px] font-semibold" style="color: #b45309;">
                         Awaiting Bachs confirmation — cannot be rejected or refunded until reconciled.
                     </p>
+                @elseif (in_array($w->status, [\App\Models\Withdrawal::FAILED, \App\Models\Withdrawal::REVERSED], true) && $w->gateway_transfer_id && ! $w->gateway_clawback_transfer_id)
+                    <div class="flex flex-wrap items-center gap-2 pt-2">
+                        <button type="button" wire:click="clawbackTransfer({{ $w->id }})" class="ig-btn ig-btn-ghost" style="min-height: 36px; font-size: 12.5px; color:#b45309;">
+                            Claw back connected-account transfer ({{ $w->gateway_transfer_id }})
+                        </button>
+                    </div>
+                @elseif ($w->gateway_clawback_transfer_id)
+                    <p class="text-[12px]" style="color: #15803d;">
+                        ✓ Transfer clawed back to platform balance ({{ $w->gateway_clawback_transfer_id }}).
+                    </p>
                 @endif
             </div>
         @empty

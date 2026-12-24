@@ -173,7 +173,7 @@ class PaymentFinalizer
                 'actual_collected_amount' => $amount,
                 'settlement_amount' => $settlementAmount,
                 'settlement_currency' => $settlementCurrency,
-                'earnings_available_at' => $this->earningsAvailableAt($currency),
+                'earnings_available_at' => $this->earningsAvailableAt($currency, (int) $payment->creator_id),
                 'verified_at' => now(),
                 'succeeded_at' => now(),
                 'last_reconciliation_at' => now(),
@@ -192,16 +192,31 @@ class PaymentFinalizer
         return bcadd($value, '0.005', 2);
     }
 
-    private function earningsAvailableAt(string $currency): CarbonImmutable
+    private function earningsAvailableAt(string $currency, int $creatorId): CarbonImmutable
     {
         $now = CarbonImmutable::now('UTC');
-        if ($currency === 'NGN') {
-            return $now;
+        $availableAt = $currency === 'NGN'
+            ? $now
+            : $now->addDays(2)->setTime(9, 0);
+
+        if ($currency !== 'NGN' && $availableAt->isWeekend()) {
+            $availableAt = $availableAt->next(Carbon::MONDAY)->setTime(9, 0);
         }
 
-        $availableAt = $now->addDays(2)->setTime(9, 0);
-        if ($availableAt->isWeekend()) {
-            $availableAt = $availableAt->next(Carbon::MONDAY)->setTime(9, 0);
+        // Rolling settlement hold for new educators (< 3 successful payouts) to absorb
+        // stolen-card chargebacks and refund requests before first payouts.
+        $holdDays = \App\Support\FinancialSettings::newEducatorHoldDays();
+        if ($holdDays > 0) {
+            $completedPayouts = Withdrawal::where('creator_id', $creatorId)
+                ->where('status', Withdrawal::SUCCESSFUL)
+                ->count();
+
+            if ($completedPayouts < 3) {
+                $holdUntil = $now->addDays($holdDays);
+                if ($holdUntil->gt($availableAt)) {
+                    $availableAt = $holdUntil;
+                }
+            }
         }
 
         return $availableAt;

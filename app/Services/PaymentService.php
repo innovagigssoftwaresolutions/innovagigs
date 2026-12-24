@@ -17,9 +17,7 @@ class PaymentService
 
     public function commissionPercentage(): string
     {
-        $value = DB::table('financial_settings')->where('key', 'commission_percentage')->value('value');
-
-        return is_numeric($value) ? number_format((float) $value, 4, '.', '') : '20.0000';
+        return \App\Support\FinancialSettings::commissionPercentage();
     }
 
     public function createFor(Course $course, int $userId, string $currency): Payment

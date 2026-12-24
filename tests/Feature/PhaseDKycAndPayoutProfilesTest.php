@@ -72,11 +72,22 @@ it('requires explicit country selection and starts Bachs hosted KYC without stor
         ->call('startVerification')
         ->assertHasErrors(['bachs']);
 
-    // Selecting NG and starting Bachs verification creates connected account + link
+    // Selecting NG requires email OTP confirmation before Bachs verification
+    \Illuminate\Support\Facades\Mail::fake();
     Livewire::actingAs($user)
         ->test(CreatorKyc::class)
         ->set('selectedCountry', 'NG')
         ->call('saveCountry')
+        ->assertHasNoErrors()
+        ->call('startVerification')
+        ->assertHasErrors(['bachs']);
+
+    $otp = app(\App\Services\KycEmailVerificationService::class)->sendOtp($creator->fresh());
+
+    Livewire::actingAs($user)
+        ->test(CreatorKyc::class)
+        ->set('emailOtpCode', $otp)
+        ->call('verifyEmailOtp')
         ->assertHasNoErrors()
         ->call('startVerification')
         ->assertHasNoErrors()
@@ -87,6 +98,24 @@ it('requires explicit country selection and starts Bachs hosted KYC without stor
         ->and($account->country)->toBe('NG')
         ->and($account->requirements_collector)->toBe('bachs')
         ->and($creator->fresh()->country)->toBe('NG');
+
+    // Strictly verify New Connect API Option A (Marketplace) payload shape
+    Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($user) {
+        if ($request->url() !== 'https://sandbox-api.bachs.io/v1/accounts') {
+            return false;
+        }
+        $body = $request->data();
+
+        return ($body['contact_email'] ?? null) === $user->email
+            && ! array_key_exists('email', $body)
+            && ($body['country'] ?? null) === 'NG'
+            && ($body['dashboard'] ?? null) === 'none'
+            && ($body['entity_type'] ?? null) === 'individual'
+            && ($body['responsibilities']['losses']['collector'] ?? null) === 'platform'
+            && ($body['responsibilities']['fees']['collector'] ?? null) === 'platform'
+            && ($body['capabilities']['payouts']['requested'] ?? null) === true
+            && ($body['capabilities']['platform_transfers']['requested'] ?? null) === true;
+    });
 });
 
 it('blocks payout destinations before KYC approval and restricts US educators to USD', function () {
@@ -145,7 +174,7 @@ it('blocks payout destinations before KYC approval and restricts US educators to
         ->test(CreatorKyc::class)
         ->set('payoutCurrency', 'USD')
         ->set('destinationType', 'bank_account')
-        ->set('accountName', 'US Educator')
+        ->set('accountName', 'KYC Educator')
         ->set('bankName', 'Mercury Bank')
         ->set('accountNumber', '123456789')
         ->set('routingNumber', '021000021')

@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Mail\PayoutDestinationAddedMail;
 use App\Models\CreatorBachsAccount;
 use App\Models\Creators;
 use App\Models\EducatorKycSubmission;
 use App\Models\EducatorPayoutProfile;
 use App\Support\Countries;
+use App\Support\FinancialSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -142,6 +145,10 @@ class BachsKycService
             throw new RuntimeException("Bachs identity verification and payouts are not currently available for {$name}.");
         }
 
+        if (! $creator->isKycApproved() && ! $creator->hasConfirmedKycEmail()) {
+            throw new RuntimeException('Please confirm your personal email address with the verification code before continuing to Bachs identity verification.');
+        }
+
         $existing = CreatorBachsAccount::where('creator_id', $creator->id)->first();
         if ($existing) {
             if ($existing->country && strtoupper($existing->country) !== $country) {
@@ -152,31 +159,53 @@ class BachsKycService
             return $existing;
         }
 
-        $email = $creator->user?->email ?: $creator->email;
-        $lossesCollector = (string) config('bachs.connect.losses_collector', 'bachs');
-        $feesCollector = (string) config('bachs.connect.fees_collector', 'platform');
-        $capabilities = config('bachs.connect.default_capabilities', ['payouts']);
+        $email = trim((string) ($creator->user?->email ?: $creator->email));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('A valid personal email address is required to create your Bachs verification account.');
+        }
 
-        $payload = [
+        $dashboard = (string) config('bachs.connect.dashboard', 'none');
+        $lossesCollector = (string) config('bachs.connect.losses_collector', 'platform');
+        $feesCollector = (string) config('bachs.connect.fees_collector', 'platform');
+        // Bachs enforces: platform losses require platform fees.
+        if ($lossesCollector === 'platform' && $feesCollector === 'bachs') {
+            $feesCollector = 'platform';
+        }
+
+        // Option A (Bachs Marketplace): payout-only recipient connected account.
+        // Capabilities must be an object/dict: { "<name>": { "requested": true } }.
+        $payoutsOption = ['requested' => true];
+        if ($country !== 'NG' && (bool) config('bachs.connect.international_payouts', true)) {
+            $payoutsOption['international'] = true;
+        }
+
+        $capabilities = [
+            'payouts' => $payoutsOption,
+            'platform_transfers' => ['requested' => true],
+        ];
+
+        $nameParts = preg_split('/\s+/', trim((string) $creator->name), 2) ?: [];
+        $firstName = trim((string) ($nameParts[0] ?? ''));
+        $lastName = trim((string) ($nameParts[1] ?? ''));
+
+        $payload = array_filter([
+            'contact_email' => $email,
+            'display_name' => trim((string) $creator->name) ?: null,
+            'first_name' => $firstName !== '' ? $firstName : null,
+            'last_name' => $lastName !== '' ? $lastName : null,
             'country' => $country,
             'entity_type' => 'individual',
-            'email' => $email,
-            'business_profile' => [
-                'name' => $creator->name,
-            ],
+            'dashboard' => $dashboard,
             'responsibilities' => [
                 'losses' => ['collector' => $lossesCollector],
                 'fees' => ['collector' => $feesCollector],
             ],
             'capabilities' => $capabilities,
-            'metadata' => [
-                'crescias_creator_id' => (string) $creator->id,
-            ],
-        ];
+        ], fn ($v) => $v !== null);
 
         $remote = $this->bachs->createConnectedAccount(
             $payload,
-            'creator-bachs-account-'.$creator->id.'-'.$country
+            'creator-bachs-acct-v3-'.$creator->id.'-'.$country
         );
 
         $accountId = (string) ($remote['account_id'] ?? $remote['id'] ?? '');
@@ -248,11 +277,22 @@ class BachsKycService
             }
         }
 
-        $linkType = in_array($account->verification_status, [
-            CreatorBachsAccount::STATUS_ACTION_REQUIRED,
-            CreatorBachsAccount::STATUS_DECLINED,
-            CreatorBachsAccount::STATUS_EXPIRED,
-        ], true) ? 'update' : 'onboarding';
+        // Under Bachs Marketplace (Option A), payout-only accounts cannot open
+        // `type: onboarding` (refused with 400 ONBOARDING_LINK_IS_FOR_SELLERS).
+        // Use `payout_destination` for payout-only accounts, and `onboarding`/`update`
+        // only when the account takes payments or has Bachs-collected requirements.
+        $hasOutstanding = ! empty($account->requirements_currently_due) || ! empty($account->requirements_past_due);
+        $caps = is_array($account->capabilities) ? $account->capabilities : [];
+        $takesPayments = collect(array_keys($caps))->contains(fn ($cap) => str_ends_with((string) $cap, '_payments'));
+
+        if (! $takesPayments && ! $hasOutstanding) {
+            $linkType = 'payout_destination';
+        } else {
+            $linkType = $hasOutstanding && in_array($account->verification_status, [
+                CreatorBachsAccount::STATUS_ACTION_REQUIRED,
+                CreatorBachsAccount::STATUS_DECLINED,
+            ], true) ? 'update' : 'onboarding';
+        }
 
         $response = $this->bachs->createAccountLink(
             $account->account_id,
@@ -479,6 +519,11 @@ class BachsKycService
             throw new RuntimeException('Unsupported payout destination type.');
         }
 
+        $accountName = trim((string) ($input['account_name'] ?? $creator->name));
+        if (FinancialSettings::strictBankNameMatch() && ! FinancialSettings::bankHolderNameMatches($creator->name, $accountName)) {
+            throw new RuntimeException('The bank account holder name must match your registered educator name to prevent unauthorized payouts.');
+        }
+
         $accountNumber = preg_replace('/\s+/', '', (string) ($input['account_number'] ?? ''));
         $last4 = strlen($accountNumber) >= 4 ? substr($accountNumber, -4) : null;
 
@@ -487,7 +532,7 @@ class BachsKycService
             'currency' => $currency,
             'country' => $creator->countryCode(),
             'name' => trim((string) ($input['label'] ?? '')) ?: "{$currency} payout account",
-            'account_name' => trim((string) ($input['account_name'] ?? $creator->name)),
+            'account_name' => $accountName,
             'bank_name' => trim((string) ($input['bank_name'] ?? '')) ?: null,
             'bank_code' => trim((string) ($input['bank_code'] ?? '')) ?: null,
             'routing_number' => trim((string) ($input['routing_number'] ?? '')) ?: null,
@@ -501,11 +546,17 @@ class BachsKycService
             $account->account_id
         );
 
+        $coolingHours = FinancialSettings::destinationCoolingHours();
         $profile = $this->upsertPayoutDestination($creator, $account->account_id, $remote, [
             'label' => trim((string) ($input['label'] ?? '')) ?: null,
             'bank_name' => trim((string) ($input['bank_name'] ?? '')) ?: null,
             'last4' => $last4,
-        ]);
+        ], $accountName, $coolingHours);
+
+        $recipientEmail = $creator->personalEmail();
+        if ($recipientEmail !== '' && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::to($recipientEmail)->send(new PayoutDestinationAddedMail($profile, $creator->name, $coolingHours));
+        }
 
         // Never log full bank account numbers!
         $this->audit(
@@ -597,7 +648,9 @@ class BachsKycService
         Creators $creator,
         ?string $bachsAccountId,
         array $remote,
-        array $extraMeta = []
+        array $extraMeta = [],
+        ?string $accountHolderName = null,
+        ?int $coolingHours = null
     ): EducatorPayoutProfile {
         $destinationId = (string) ($remote['destination_id'] ?? $remote['id'] ?? '');
         if ($destinationId === '') {
@@ -605,7 +658,7 @@ class BachsKycService
         }
 
         $status = strtolower((string) ($remote['status'] ?? 'pending'));
-        $isUsable = (bool) ($remote['is_usable'] ?? ($status === 'approved' || $status === 'active'));
+        $remoteUsable = (bool) ($remote['is_usable'] ?? ($status === 'approved' || $status === 'active'));
         $currency = strtoupper((string) ($remote['currency'] ?? 'USD'));
         $country = strtoupper((string) ($remote['country'] ?? $creator->countryCode()));
         $type = (string) ($remote['type'] ?? 'bank_account');
@@ -614,6 +667,29 @@ class BachsKycService
             : (is_string($remote['failure_reason'] ?? null) ? $remote['failure_reason'] : null);
 
         $existing = EducatorPayoutProfile::where('gateway_destination_id', $destinationId)->first();
+        $resolvedHolderName = $accountHolderName
+            ?: (is_string($remote['account_name'] ?? null) ? trim($remote['account_name']) : $existing?->account_holder_name);
+
+        // Enforce bank account holder name matching against the educator's registered name
+        // whenever Bachs returns an account_name (via hosted page, webhook, or sync).
+        $nameMatched = true;
+        if (FinancialSettings::strictBankNameMatch() && $resolvedHolderName !== null && $resolvedHolderName !== '') {
+            $nameMatched = FinancialSettings::bankHolderNameMatches($creator->name, $resolvedHolderName);
+            if (! $nameMatched) {
+                $status = 'name_mismatch_review';
+                $statusReason = 'The bank account holder name returned by Bachs does not match your registered educator name. Primary admin review is required before withdrawals can use this destination.';
+            }
+        }
+
+        $isApprovedAndMatched = $nameMatched && $remoteUsable && in_array($status, ['approved', 'active', 'verified'], true);
+        $effectiveCoolingHours = $coolingHours ?? FinancialSettings::destinationCoolingHours();
+
+        // Start the 48-hour cooling clock once the destination is approved AND name-matched.
+        $availableAt = $existing?->available_for_withdrawal_at;
+        if ($isApprovedAndMatched && $availableAt === null && $effectiveCoolingHours > 0 && ! $existing?->is_usable) {
+            $availableAt = now()->addHours($effectiveCoolingHours);
+        }
+
         $metadata = array_filter(array_merge(
             is_array($existing?->destination_metadata) ? $existing->destination_metadata : [],
             [
@@ -624,7 +700,7 @@ class BachsKycService
             $extraMeta
         ), fn ($v) => $v !== null && $v !== '');
 
-        return EducatorPayoutProfile::updateOrCreate(
+        $profile = EducatorPayoutProfile::updateOrCreate(
             ['gateway_destination_id' => $destinationId],
             [
                 'creator_id' => $creator->id,
@@ -632,14 +708,26 @@ class BachsKycService
                 'currency' => $currency,
                 'country' => $country,
                 'destination_type' => $type,
+                'account_holder_name' => $resolvedHolderName,
                 'status' => $status,
                 'status_reason' => $statusReason,
-                'is_usable' => $isUsable && in_array($status, ['approved', 'active', 'verified'], true),
+                'is_usable' => $isApprovedAndMatched,
                 'destination_metadata' => $metadata,
-                'approved_at' => $isUsable ? ($existing?->approved_at ?? now()) : null,
+                'approved_at' => $isApprovedAndMatched ? ($existing?->approved_at ?? now()) : null,
+                'available_for_withdrawal_at' => $availableAt,
                 'last_synced_at' => now(),
             ]
         );
+
+        // Send security alert email when a brand-new destination arrives from Bachs hosted flow / webhook.
+        if (! $existing && $accountHolderName === null) {
+            $recipientEmail = $creator->personalEmail();
+            if ($recipientEmail !== '' && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+                Mail::to($recipientEmail)->send(new PayoutDestinationAddedMail($profile, $creator->name, $effectiveCoolingHours));
+            }
+        }
+
+        return $profile;
     }
 
     /**
@@ -718,6 +806,7 @@ class BachsKycService
     ): string {
         $explicit = strtolower((string) (
             $remote['verification_status']
+            ?? $remote['identity_check']['status']
             ?? $remote['identity_verification']['status']
             ?? $remote['verification']['status']
             ?? ''
@@ -730,14 +819,15 @@ class BachsKycService
             return CreatorBachsAccount::STATUS_DECLINED;
         }
 
-        if ($explicit === 'expired' || $accountStatus === 'expired') {
+        if (in_array($explicit, ['expired', 'id_expired'], true) || $accountStatus === 'expired') {
             return CreatorBachsAccount::STATUS_EXPIRED;
         }
 
         $payoutCap = $remote['capabilities']['payouts'] ?? null;
-        $payoutActive = is_string($payoutCap)
-            ? in_array(strtolower($payoutCap), ['active', 'enabled'], true)
-            : (is_array($payoutCap) && in_array(strtolower((string) ($payoutCap['status'] ?? '')), ['active', 'enabled'], true));
+        $enabledCaps = is_array($remote['enabled_capabilities'] ?? null) ? $remote['enabled_capabilities'] : [];
+        $payoutActive = in_array('payouts', $enabledCaps, true)
+            || (is_string($payoutCap) && in_array(strtolower($payoutCap), ['active', 'enabled'], true))
+            || (is_array($payoutCap) && in_array(strtolower((string) ($payoutCap['status'] ?? '')), ['active', 'enabled'], true));
 
         $chargesOrPayoutsEnabled = (bool) ($remote['payouts_enabled'] ?? false) || $payoutActive;
         $noOpenRequirements = empty($currentlyDue) && empty($pastDue) && empty($pendingVerification);
@@ -752,8 +842,12 @@ class BachsKycService
             return CreatorBachsAccount::STATUS_IN_REVIEW;
         }
 
-        if (! empty($pastDue) || ! empty($currentlyDue) || $disabledReason !== null) {
+        if (! empty($pastDue) || ! empty($currentlyDue) || $disabledReason !== null || $explicit === 'not_finished') {
             return CreatorBachsAccount::STATUS_ACTION_REQUIRED;
+        }
+
+        if ($explicit === 'waiting_on_person') {
+            return CreatorBachsAccount::STATUS_WAITING_FOR_YOU;
         }
 
         if ($account->onboarding_url && $account->onboarding_url_expires_at?->isPast()) {

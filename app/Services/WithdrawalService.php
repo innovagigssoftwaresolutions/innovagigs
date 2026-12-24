@@ -74,8 +74,14 @@ class WithdrawalService
             throw new RuntimeException('Withdrawal amount must be positive.');
         }
 
-        if (bccomp($amount, self::MINIMUM_AMOUNT, 2) < 0) {
-            throw new RuntimeException('Withdrawal amount is below the minimum.');
+        $minAmount = \App\Support\FinancialSettings::minWithdrawal($currency);
+        if (bccomp($amount, $minAmount, 2) < 0) {
+            throw new RuntimeException("Withdrawal amount is below the minimum ({$currency} {$minAmount}).");
+        }
+
+        $maxAmount = \App\Support\FinancialSettings::maxWithdrawal($currency);
+        if ($maxAmount !== null && bccomp($amount, $maxAmount, 2) > 0) {
+            throw new RuntimeException("Withdrawal amount exceeds the maximum ({$currency} {$maxAmount}).");
         }
 
         $fee = self::calculateFee($currency, $amount);
@@ -597,13 +603,33 @@ class WithdrawalService
             return [$locked, $profile];
         });
 
-        // Phase 2: external call outside any database transaction/lock.
+        // Phase 2: external calls outside any database transaction/lock.
+        // If the destination belongs to an educator's connected Bachs account,
+        // first transfer the payout amount from Crescias' platform balance to
+        // that connected account, then trigger the payout on the connected account
+        // via X-Account-Id (with platform paying the payout fee per fees.collector=platform).
+        $connectedAccountId = $profile->bachs_account_id ?: null;
+        if ($connectedAccountId !== null && ! $claimed->gateway_transfer_id) {
+            $transfer = $bachs->createTransfer([
+                'destination' => $connectedAccountId,
+                'amount' => (string) $claimed->amount,
+                'currency' => $claimed->currency,
+                'description' => 'Crescias educator withdrawal '.$claimed->internal_reference,
+                'transfer_group' => $claimed->internal_reference,
+            ], 'transfer-'.$claimed->internal_reference);
+
+            $transferId = (string) ($transfer['id'] ?? $transfer['transfer_id'] ?? '');
+            if ($transferId !== '') {
+                $claimed->update(['gateway_transfer_id' => $transferId]);
+            }
+        }
+
         $payout = $bachs->createPayout([
             'destination' => $profile->gateway_destination_id,
             'amount' => (string) $claimed->amount,
             'reference' => $claimed->gateway_reference,
             'narration' => 'Crescias withdrawal',
-        ], 'withdrawal-'.$claimed->internal_reference);
+        ], 'withdrawal-'.$claimed->internal_reference, $connectedAccountId);
 
         $payoutId = $payout['payout_id'] ?? $payout['id'] ?? null;
         if (! is_string($payoutId) || $payoutId === '') {
@@ -639,6 +665,62 @@ class WithdrawalService
                 'Payout accepted by Bachs',
             );
         });
+    }
+
+    /**
+     * Pull back funds from a connected account to Crescias' platform balance
+     * when a payout fails or reverses after the platform-to-account transfer succeeded.
+     */
+    public function clawbackTransfer(Withdrawal $withdrawal, BachsService $bachs, ?int $reviewerId = null): string
+    {
+        if ($reviewerId !== null) {
+            $this->assertPrimaryAdmin($reviewerId);
+        }
+
+        $withdrawal->loadMissing('payoutProfile');
+        if (! in_array($withdrawal->status, [Withdrawal::FAILED, Withdrawal::REVERSED], true)) {
+            throw new RuntimeException('Only a failed or reversed withdrawal transfer can be clawed back.');
+        }
+
+        if ($withdrawal->gateway_clawback_transfer_id) {
+            return $withdrawal->gateway_clawback_transfer_id;
+        }
+
+        $connectedAccountId = $withdrawal->payoutProfile?->bachs_account_id;
+        if (! $withdrawal->gateway_transfer_id || ! $connectedAccountId) {
+            throw new RuntimeException('No connected-account transfer is recorded for this withdrawal.');
+        }
+
+        $transfer = $bachs->createTransfer([
+            'destination' => 'self',
+            'amount' => (string) $withdrawal->amount,
+            'currency' => $withdrawal->currency,
+            'description' => 'Clawback for failed withdrawal '.$withdrawal->internal_reference,
+            'transfer_group' => $withdrawal->internal_reference,
+        ], 'clawback-'.$withdrawal->internal_reference, $connectedAccountId);
+
+        $clawbackId = (string) ($transfer['id'] ?? $transfer['transfer_id'] ?? '');
+        if ($clawbackId === '') {
+            throw new RuntimeException('Bachs did not return a clawback transfer ID.');
+        }
+
+        DB::transaction(function () use ($withdrawal, $clawbackId, $reviewerId) {
+            $locked = Withdrawal::whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+            if ($locked->gateway_clawback_transfer_id) {
+                return;
+            }
+            $locked->update(['gateway_clawback_transfer_id' => $clawbackId]);
+            $this->writeAuditLog(
+                $reviewerId,
+                'withdrawal.transfer_clawed_back',
+                $locked,
+                ['gateway_transfer_id' => $locked->gateway_transfer_id],
+                ['gateway_clawback_transfer_id' => $clawbackId],
+                'Pulled failed payout funds back from connected account to platform balance',
+            );
+        });
+
+        return $clawbackId;
     }
 
     /**
@@ -714,6 +796,13 @@ class WithdrawalService
 
         if ($currency === 'NGN' && $profile->country && strtoupper($profile->country) !== 'NG') {
             throw new RuntimeException('NGN withdrawals require a Nigerian payout destination.');
+        }
+
+        if ($profile->available_for_withdrawal_at && $profile->available_for_withdrawal_at->isFuture()) {
+            throw new RuntimeException(
+                'For security, newly added payout destinations have a holding period until '
+                .$profile->available_for_withdrawal_at->format('M j, Y H:i').' UTC.'
+            );
         }
     }
 

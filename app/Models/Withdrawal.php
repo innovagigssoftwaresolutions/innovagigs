@@ -46,6 +46,7 @@ class Withdrawal extends Model
 
     protected $fillable = [
         'creator_id', 'payout_profile_id', 'internal_reference', 'gateway_payout_id',
+        'gateway_transfer_id', 'gateway_clawback_transfer_id',
         'gateway_reference', 'currency', 'amount', 'fee', 'total_debited',
         'status', 'gateway_status', 'failure_reason',
         'requested_at', 'otp_verified_at', 'approved_at', 'gateway_submitted_at',

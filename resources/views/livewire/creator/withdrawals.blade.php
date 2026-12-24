@@ -4,7 +4,10 @@
         <div>
             <h1 class="ig-display text-[24px]">Withdrawals</h1>
             <p class="ig-meta mt-1 text-[13px]">
-                Request payouts from your verified wallet balances. Minimum 100 units · NGN fee ₦50 · USD fee 1% (min $1, max $15, round-half-up).
+                Request payouts from your verified wallet balances.
+                Min: <strong>{{ $currency === 'USD' ? '$' : '₦' }}{{ number_format((float) $minWithdrawal, 2) }}</strong>
+                @if ($maxWithdrawal) · Max: <strong>{{ $currency === 'USD' ? '$' : '₦' }}{{ number_format((float) $maxWithdrawal, 2) }}</strong> @endif
+                · NGN fee ₦50 · USD fee 1% (min $1, max $15).
             </p>
         </div>
         <a href="{{ route('creator.kyc') }}" class="ig-btn ig-btn-ghost" style="min-height: 40px; font-size: 13px;">Identity Verification &amp; Payouts</a>
@@ -86,7 +89,7 @@
 
                 <div>
                     <label for="wd-amount" class="block text-[13px] font-bold mb-1">Amount to receive ({{ $currency }})</label>
-                    <input id="wd-amount" type="number" step="0.01" min="100" wire:model.live="amount" placeholder="100.00"
+                    <input id="wd-amount" type="number" step="0.01" min="{{ (float) $minWithdrawal }}" @if($maxWithdrawal) max="{{ (float) $maxWithdrawal }}" @endif wire:model.live="amount" placeholder="{{ $minWithdrawal }}"
                         class="w-full rounded-xl border px-3.5 py-2 text-[14px]" style="border-color: var(--ig-line);">
                     @error('amount') <p class="text-[12px] mt-1" style="color:#dc2626;">{{ $message }}</p> @enderror
                 </div>

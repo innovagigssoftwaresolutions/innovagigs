@@ -15,11 +15,13 @@ class EducatorPayoutProfile extends Model
         'country',
         'gateway_destination_id',
         'destination_type',
+        'account_holder_name',
         'status',
         'status_reason',
         'is_usable',
         'destination_metadata',
         'approved_at',
+        'available_for_withdrawal_at',
         'last_synced_at',
     ];
 
@@ -29,6 +31,7 @@ class EducatorPayoutProfile extends Model
             'is_usable' => 'boolean',
             'destination_metadata' => 'array',
             'approved_at' => 'datetime',
+            'available_for_withdrawal_at' => 'datetime',
             'last_synced_at' => 'datetime',
         ];
     }
