@@ -50,14 +50,13 @@ class Kyc extends Component
         $this->accountName = $creator->name;
         $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
 
-        // If returning from a Bachs hosted link, NEVER assume approval from the redirect alone.
+        // When returning from Bachs, automatically sync BOTH account status and payout destinations.
         if (request()->boolean('returned') && $creator->bachsAccount) {
             try {
                 $kycService->syncAccountStatus($creator, null, auth()->id());
-                if (request()->query('step') === 'payout') {
-                    $kycService->syncPayoutDestinations($creator);
-                }
-                session()->flash('kyc_status', 'Status refreshed from Bachs. Your verification state reflects Bachs\' latest decision.');
+                $kycService->syncPayoutDestinations($creator);
+                $this->forgetResolvedCreator();
+                session()->flash('kyc_status', 'Status updated from Bachs.');
             } catch (RuntimeException $e) {
                 $this->addError('bachs', 'Could not refresh status from Bachs right now: '.$e->getMessage());
             }
@@ -76,6 +75,7 @@ class Kyc extends Component
 
         try {
             $creator = $kycService->selectCountry($creator, $this->selectedCountry, auth()->id());
+            $this->forgetResolvedCreator();
             $this->selectedCountry = $creator->selectedCountryCode() ?? '';
             $this->editingCountry = false;
             $this->payoutCurrency = $this->selectedCountry === 'NG' ? 'NGN' : 'USD';
@@ -116,6 +116,7 @@ class Kyc extends Component
 
         try {
             $emailVerification->verifyOtp($creator, $this->emailOtpCode, auth()->id());
+            $this->forgetResolvedCreator();
             $this->emailOtpCode = '';
             $this->emailOtpSent = false;
             session()->flash('email_otp_status', 'Your personal email address has been confirmed. You can now continue to Bachs identity verification.');
@@ -144,9 +145,9 @@ class Kyc extends Component
         }
     }
 
-    public function startVerification(BachsKycService $kycService): void
+    public function startVerification(BachsKycService $kycService)
     {
-        $creator = $this->creatorProfile();
+        $creator = $this->creatorProfile(fresh: true);
 
         try {
             $link = $kycService->createVerificationLink(
@@ -156,41 +157,51 @@ class Kyc extends Component
                 auth()->id()
             );
 
+            $this->forgetResolvedCreator();
             $this->activeVerificationUrl = $link['url'];
-            session()->flash('kyc_status', 'Your secure Bachs verification link is ready. Open it to complete identity verification, then return here to check your status.');
+
+            // One click takes the educator straight to Bachs (no second button press).
+            return $this->redirect($link['url']);
         } catch (RuntimeException $e) {
             $this->addError('bachs', $e->getMessage());
+            return null;
         }
     }
 
     public function refreshStatus(BachsKycService $kycService): void
     {
-        $creator = $this->creatorProfile();
+        $creator = $this->creatorProfile(fresh: true);
 
         try {
             $account = $kycService->syncAccountStatus($creator, null, auth()->id());
-            session()->flash('kyc_status', 'Verification status synced from Bachs: '.$account->statusLabel().'.');
+            $kycService->syncPayoutDestinations($creator);
+            $this->forgetResolvedCreator();
+            session()->flash('kyc_status', 'Status updated: '.$account->statusLabel().'.');
         } catch (RuntimeException $e) {
             $this->addError('bachs', $e->getMessage());
         }
     }
 
-    public function openHostedPayoutSetup(BachsKycService $kycService): void
+    public function openHostedPayoutSetup(BachsKycService $kycService)
     {
-        $creator = $this->creatorProfile();
+        $creator = $this->creatorProfile(fresh: true);
 
         try {
             $link = $kycService->createPayoutDestinationLink(
                 $creator,
-                route('creator.kyc', ['returned' => 1, 'step' => 'payout']),
-                route('creator.kyc', ['step' => 'payout']),
+                route('creator.kyc', ['returned' => 1]),
+                route('creator.kyc'),
                 auth()->id()
             );
 
             $this->activePayoutLinkUrl = $link['url'];
-            session()->flash('payout_status', 'Your Bachs payout destination setup link is ready. Open it to securely add your bank account.');
+
+            // One click takes the educator straight to Bachs.
+            return $this->redirect($link['url']);
         } catch (RuntimeException $e) {
+            $this->addError('bachs', $e->getMessage());
             $this->addError('payout', $e->getMessage());
+            return null;
         }
     }
 
@@ -264,7 +275,7 @@ class Kyc extends Component
 
     public function render()
     {
-        $creator = $this->creatorProfile()->load(['bachsAccount', 'user']);
+        $creator = $this->creatorProfile(fresh: true)->load(['bachsAccount', 'user']);
         $bachsAccount = $creator->bachsAccount;
         $selectedCode = $creator->selectedCountryCode();
         $selectedCountryInfo = $selectedCode ? Countries::find($selectedCode) : null;

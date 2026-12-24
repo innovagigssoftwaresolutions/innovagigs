@@ -12,11 +12,11 @@ trait ResolvesCreator
      * Resolve the creator profile for the signed-in user.
      * Memoized per Livewire request because render() can run more than once.
      */
-    public function creatorProfile(): Creators
+    public function creatorProfile(bool $fresh = false): Creators
     {
         $user = auth()->user();
 
-        if ($this->resolvedCreator && (int) $this->resolvedCreator->user_id === (int) $user->id) {
+        if (! $fresh && $this->resolvedCreator && (int) $this->resolvedCreator->user_id === (int) $user->id) {
             return $this->resolvedCreator;
         }
 
@@ -36,5 +36,10 @@ trait ResolvesCreator
             'name' => $user->name,
             'email' => $user->email,
         ]);
+    }
+
+    public function forgetResolvedCreator(): void
+    {
+        $this->resolvedCreator = null;
     }
 }

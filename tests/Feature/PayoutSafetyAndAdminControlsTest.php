@@ -356,6 +356,6 @@ it('verifies account_name from Bachs webhooks and starts the 48-hour cooling hol
         ->test(\App\Livewire\Creator\Kyc::class)
         ->assertSee('PASSED')
         ->assertSee('COOLING HOLD')
-        ->assertSee('Manage / Add Payout Account on Bachs')
+        ->assertSee('Manage / Add Bank Account on Bachs')
         ->assertDontSee('Register payout destination with Bachs');
 });

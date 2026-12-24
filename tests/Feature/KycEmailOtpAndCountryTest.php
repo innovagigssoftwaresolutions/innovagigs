@@ -159,12 +159,16 @@ it('allows progression to Bachs onboarding after email verification without appr
 
     Livewire::actingAs($user)
         ->test(CreatorKyc::class)
+        ->assertSee('Confirm your email in Step 2 to unlock your Bachs bank setup.')
         ->set('emailOtpCode', $otp)
         ->call('verifyEmailOtp')
         ->assertHasNoErrors()
+        ->assertSee('EMAIL CONFIRMED')
+        ->assertSee('Continue to Bachs')
+        ->assertDontSee('Confirm your email in Step 2 to unlock your Bachs bank setup.')
         ->call('startVerification')
         ->assertHasNoErrors()
-        ->assertSet('activeVerificationUrl', 'https://connect.bachs.io/onboarding/us_otp_01');
+        ->assertRedirect('https://connect.bachs.io/onboarding/us_otp_01');
 
     // Email verification alone does NOT approve KYC or allow withdrawals
     expect($creator->fresh()->hasConfirmedKycEmail())->toBeTrue()
